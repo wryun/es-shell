@@ -80,3 +80,15 @@ test 'fd error handling' {
 		assert {catch @ {false}  {$&readline <<< '' >[2=]; true}}
 	}
 }
+
+test 'input edge cases' {
+	let ((status output) = <={$&backquote \n {$es . >[2=1]}}) {
+		assert {~ $status 1} 'running a directory fails cleanly'
+		assert {!~ $output ()} 'running a directory prints an error'
+	}
+
+	let ((status output) = <={$&backquote \n {$es -o <[0=] >[2=1]}}) {
+		assert {~ $status 1} 'running a closed stdin fails cleanly'
+		assert {!~ $output ()} 'running a closed stdin prints an error'
+	}
+}

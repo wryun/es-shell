@@ -114,6 +114,10 @@ EOF
 	assert {$es -c '~~ 0x 0?**; true'}
 
 	assert {access -c /dev/tty && !access -c /dev}
+
+	local (fn %pathsearch {result '{true}'}) assert {notacommand}
+	assert {~ <={$&whatis '{echo hi}'} '{echo hi}'}
+	let (x = 1) let (r = ~ ~) assert {~ $#r 2}
 }
 
 # These tests are based on notes in the CHANGES file from the pre-git days.

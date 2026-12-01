@@ -52,6 +52,8 @@ static char *readchunk(Input *in) {
 		nread = read(in->fd, s, BUFSIZE);
 		SIGCHK();
 	} while (nread == -1 && errno == EINTR);
+	if (nread == -1)
+		fail("$&parse", "%s: %s", in->name, esstrerror(errno));
 	if (nread == 0)
 		return NULL;
 	buf = openbuffer(nread);
@@ -138,6 +140,8 @@ extern Tree *parse(List *reader) {
 	void *oldpspace;
 	List *volatile readexception = NULL;
 
+	if (input == NULL)	/* possible, e.g., from settors during startup */
+		fail("$&parse", "no input source");
 	if (input->eof) {
 		input->eof = FALSE;
 		throw(mklist(mkstr("eof"), NULL));
