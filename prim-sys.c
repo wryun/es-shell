@@ -265,10 +265,10 @@ static void printlimit(const Limit *limit, Boolean hard) {
 	}
 }
 
-static rlim_t parselimit(const Limit *limit, char *s) {
+static LIMIT_T parselimit(const Limit *limit, char *s) {
 	char *t;
 	const Suffix *suf = limit->suffix;
-	rlim_t lim = 1;
+	LIMIT_T lim = 1;
 
 	if (streq(s, "unlimited"))
 		return RLIM_INFINITY;
@@ -322,14 +322,14 @@ PRIM(limit) {
 		if (lp == NULL)
 			printlimit(lim, hard);
 		else {
-			rlim_t n;
+			LIMIT_T n;
 			struct rlimit rlim;
 			getrlimit(lim->flag, &rlim);
 			n = parselimit(lim, getstr(lp->term));
 			if (hard)
-				rlim.rlim_max = (LIMIT_T)n;
+				rlim.rlim_max = n;
 			else
-				rlim.rlim_cur = (LIMIT_T)n;
+				rlim.rlim_cur = n;
 			if (setrlimit(lim->flag, &rlim) == -1)
 				fail("$&limit", "setrlimit: %s", esstrerror(errno));
 		}
