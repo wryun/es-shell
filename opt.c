@@ -37,7 +37,7 @@ extern int esopt(const char *options) {
 			return EOF;
 		assert(args->term != NULL);
 		arg = getstr(args->term);
-		if (*arg != '-')
+		if (*arg != '-' || arg[1] == '\0')
 			return EOF;
 		if (arg[1] == '-' && arg[2] == '\0') {
 			args = args->next;
@@ -50,7 +50,7 @@ extern int esopt(const char *options) {
 	}
 
 	c = arg[nextchar++];
-	opt = strchr(options, c);
+	opt = (c == ':') ? NULL : strchr(options, c);
 	if (opt == NULL) {
 		const char *msg = usage;
 		usage = NULL;
@@ -69,6 +69,9 @@ extern int esopt(const char *options) {
 	if (opt[1] == ':') {
 		if (args == NULL) {
 			const char *msg = usage;
+			usage = NULL;
+			args = NULL;
+			nextchar = 0;
 			if (throwonerr)
 				fail(invoker,
 				     "option -%c expects an argument -- usage: %s",

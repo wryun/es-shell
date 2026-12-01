@@ -428,18 +428,18 @@ restart:
 	}
 	RefEnd(name);
 
-	fn = pathsearch(list->term);
+	Ref(List *, fn, pathsearch(list->term));
 	if (fn != NULL && fn->next == NULL
 	    && (cp = getclosure(fn->term)) == NULL) {
 		gcdisable();
 		list = mklist(mkstr("%run"), append(fn, list));
 		gcenable();
-		goto restart;
+	} else {
+		if (fn != NULL)
+			funcname = getstr(list->term);
+		list = append(fn, list->next);
 	}
-
-	if (fn != NULL)
-		funcname = getstr(list->term);
-	list = append(fn, list->next);
+	RefEnd(fn);
 	goto restart;
 
 done:

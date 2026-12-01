@@ -417,7 +417,7 @@ PRIM(readline) {
 	char *line;
 	char *prompt = (list == NULL ? "" : getstr(list->term));
 	if (list != NULL && list->next != NULL)
-		fail("$&readline", "usage: %read-line [prompt]");
+		fail("$&readline", "usage: %%read-line [prompt]");
 
 	if (!isatty(fdmap(0))) {
 		list = prim("read", NULL, 0);
