@@ -32,6 +32,7 @@ static char *sstrv(char *(*seal)(Buffer *), const char *fmt, va_list args) {
 	format.bufend	= buf->str + buf->len;
 	format.grow	= str_grow;
 	format.flushed	= 0;
+	format.error	= 0;
 
 	printfmt(&format, fmt);
 	fmtputc(&format, '\0');
@@ -92,6 +93,7 @@ extern char *mprint VARARGS1(const char *, fmt) {
 	format.bufend	= format.buf + PRINT_ALLOCSIZE - 1;
 	format.grow	= mprint_grow;
 	format.flushed	= 0;
+	format.error	= 0;
 
 	printfmt(&format, fmt);
 	*format.buf = '\0';
