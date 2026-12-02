@@ -21,7 +21,6 @@
 #endif
 
 #include <sys/stat.h>
-#include <termios.h>
 
 PRIM(newpgrp) {
 	int e;
@@ -82,11 +81,7 @@ static Noreturn failexec(char *file, List *args) {
 /* forkexec -- fork (if necessary) and exec */
 static List *forkexec(char *file, List *list, Boolean inchild) {
 	int pid, status;
-	struct termios t;
-	Boolean interactive = isinteractive();
 	Vector *env;
-	if (interactive)
-		tcgetattr(0, &t);
 	gcdisable();
 	env = mkenv();
 	pid = efork(!inchild, FALSE);
@@ -96,15 +91,12 @@ static List *forkexec(char *file, List *list, Boolean inchild) {
 	}
 	gcenable();
 	status = ewaitfor(pid);
-	if (WIFSIGNALED(status)) {
-		if (interactive)
-			tcsetattr(0, TCSANOW, &t);
-		SIGCHK();
-	} else {
+	if ((status & 0xff) == 0) {
 		sigint_newline = FALSE;
 		SIGCHK();
 		sigint_newline = TRUE;
-	}
+	} else
+		SIGCHK();
 	printstatus(0, status);
 	return mklist(mkterm(mkstatus(status), NULL), NULL);
 }
@@ -215,29 +207,25 @@ static const Limit limits[] = {
 	{ "stacksize",		RLIMIT_STACK,	sizesuf },
 	{ "coredumpsize",	RLIMIT_CORE,	sizesuf },
 
-#ifdef RLIMIT_AS	/* SUSv2, but not universal */
-	{ "memoryuse",		RLIMIT_AS,	sizesuf },
-#endif
-#if defined(RLIMIT_VMEM) && !defined(RLIMIT_AS) /* old name for AS */
-	{ "memoryuse",		RLIMIT_VMEM,	sizesuf },
-#endif
 #ifdef RLIMIT_RSS	/* SysVr4 does not have this */
-	{ "memoryrss",		RLIMIT_RSS,	sizesuf },
+	{ "memoryuse",		RLIMIT_RSS,	sizesuf },
+#endif
+#ifdef RLIMIT_VMEM	/* instead, they have this! */
+	{ "memorysize",		RLIMIT_VMEM,	sizesuf },
 #endif
 
 #ifdef RLIMIT_MEMLOCK	/* 4.4bsd adds an unimplemented limit on non-pageable memory */
-	{ "lockedmemory",	RLIMIT_MEMLOCK,	sizesuf },
+	{ "lockedmemory",	RLIMIT_CORE,	sizesuf },
 #endif
 
-#ifdef RLIMIT_NOFILE	/* SUSv2, but not universal */
+#ifdef RLIMIT_NOFILE	/* SunOS 4.1 adds a limit on file descriptors */
 	{ "descriptors",	RLIMIT_NOFILE,	NULL },
+#elif defined(RLIMIT_OFILE) /* but 4.4bsd uses this name for it */
+	{ "descriptors",	RLIMIT_OFILE,	NULL },
 #endif
 
 #ifdef RLIMIT_NPROC	/* 4.4bsd adds a limit on child processes */
 	{ "processes",		RLIMIT_NPROC,	NULL },
-#endif
-#ifdef RLIMIT_LOCKS
-	{ "filelocks",		RLIMIT_LOCKS,	NULL },
 #endif
 
 	{ NULL, 0, NULL }
@@ -265,13 +253,14 @@ static void printlimit(const Limit *limit, Boolean hard) {
 	}
 }
 
-static LIMIT_T parselimit(const Limit *limit, char *s) {
+static long parselimit(const Limit *limit, char *s) {
+	long lim;
 	char *t;
 	const Suffix *suf = limit->suffix;
-	LIMIT_T lim = 1;
-
 	if (streq(s, "unlimited"))
 		return RLIM_INFINITY;
+	if (!isdigit(*s))
+		fail("$&limit", "%s: bad limit value", s);
 	if (suf == timesuf && (t = strchr(s, ':')) != NULL) {
 		char *u;
 		lim = strtol(s, &u, 0) * 60;
@@ -325,14 +314,15 @@ PRIM(limit) {
 		if (lp == NULL)
 			printlimit(lim, hard);
 		else {
-			LIMIT_T n;
+			long n;
 			struct rlimit rlim;
 			getrlimit(lim->flag, &rlim);
-			n = parselimit(lim, getstr(lp->term));
+			if ((n = parselimit(lim, getstr(lp->term))) < 0 && n != RLIM_INFINITY)
+				fail("$&limit", "%s: bad limit value", getstr(lp->term));
 			if (hard)
-				rlim.rlim_max = n;
+				rlim.rlim_max = (LIMIT_T)n;
 			else
-				rlim.rlim_cur = n;
+				rlim.rlim_cur = (LIMIT_T)n;
 			if (setrlimit(lim->flag, &rlim) == -1)
 				fail("$&limit", "setrlimit: %s", esstrerror(errno));
 		}
