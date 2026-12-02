@@ -154,12 +154,13 @@ test 'valid %closures' {
 		{result {}}
 		{result @ {}}
 	)) {
-		let (a = <=$test)
+		local (a = <=$test)
+		let (name = <={~~ <={%var a} 'a = '*})
 		let (
 			c = `` \n {$es -c '''%closure(a='^$a^')echo{}''' >[2=1]}
 			l = `` \n {$es -c 'let (a='^$a^')echo {}'}
 		) {
-			assert {~ $^c $^l} $a
+			assert {~ $^c $^l} $name
 		}
 	}
 }
