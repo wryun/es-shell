@@ -288,20 +288,12 @@ extern void exceptionunroot(void) {
 #define	FOLLOWTO(p)	((Tag *) (((char *) p) + 1))
 #define	FOLLOW(tagp)	((void *) (((char *) tagp) - 1))
 
-/* TODO: remove pmode: it's the Wrong Thing */
-static Boolean pmode = FALSE;
-
 /* forward -- forward an individual pointer from old space */
 extern void *forward(void *p) {
 	Tag *tag;
 	void *np;
 
-	if (pmode && !isinspace(pspace, p)) {
-		VERBOSE(("GC %8ux : <<not in pspace>>\n", p));
-		return p;
-	}
-
-	if (!pmode && !isinspace(old, p)) {
+	if (!isinspace(old, p)) {
 		VERBOSE(("GC %8ux : <<not in old space>>\n", p));
 		return p;
 	}
@@ -321,11 +313,6 @@ extern void *forward(void *p) {
 		TAG(p) = FOLLOWTO(np);
 	}
 
-	if (pmode) {
-		tag = TAG(np);
-		(*tag->scan)(np);
-	}
-
 	return np;
 }
 
@@ -338,15 +325,16 @@ static void scanroots(Root *rootlist) {
 	}
 }
 
-/* scanspace -- scan new space until it is up to date */
-static void scanspace(void) {
-	Space *sp, *scanned;
-	for (scanned = NULL;;) {
-		Space *front = new;
-		for (sp = new; sp != scanned; sp = sp->next) {
-			char *scan;
-			assert(sp != NULL);
-			scan = sp->bot;
+/* scanspace -- scan new space from (start, startscan) until it is up to date */
+static void scanspace(Space *start, char *startscan) {
+	Space *sp, *front;
+	char *frontscan = NULL;
+
+	/* scan spaces "backwards" from `new' to `start', repeating as necessary */
+	do {
+		front = new;
+		for (sp = front; ; sp = sp->next) {
+			char *scan = (sp == start) ? startscan : sp->bot;
 			while (scan < sp->current) {
 				Tag *tag = *(Tag **) scan;
 				assert(tag->magic == TAGMAGIC);
@@ -354,11 +342,16 @@ static void scanspace(void) {
 				VERBOSE(("GC %8ux : %s	scan\n", scan, tag->typename));
 				scan += ALIGN((*tag->scan)(scan));
 			}
+			if (sp == front)
+				frontscan = scan;
+			if (sp == start)
+				break;
 		}
-		if (new == front)
-			break;
-		scanned = front;
-	}
+		/* if `new' or `new->current' moved due to allocations while
+		 * scanning, we want to scan those new pointers, too */
+		start = front;
+		startscan = frontscan;
+	} while (front != new || frontscan != new->current);
 }
 
 
@@ -407,7 +400,7 @@ extern Boolean gcisblocked(void) {
 extern void gc(void) {
 	do {
 		size_t livedata;
-		Space *space;
+		Space *space, *savednew;
 
 #if GCINFO
 		size_t olddata = 0;
@@ -433,6 +426,7 @@ extern void gc(void) {
 #else
 		new = newspace(NULL);
 #endif
+		savednew = new;
 		VERBOSE(("\nGC collection starting\n"));
 #if GCVERBOSE
 		for (space = old; space != NULL; space = space->next)
@@ -446,7 +440,7 @@ extern void gc(void) {
 		VERBOSE(("GC scanning exception root list\n"));
 		scanroots(exceptionrootlist);
 		VERBOSE(("GC scanning new space\n"));
-		scanspace();
+		scanspace(savednew, savednew->bot);
 		VERBOSE(("GC collection done\n\n"));
 
 		deprecate(old);
@@ -479,9 +473,6 @@ extern void *pseal(void *p) {
 #if GCINFO
 	size_t newdata = 0, livedata = 0;
 #endif
-#if GCPROTECT
-	Space *base;
-#endif
 
 	for (sp = pspace; sp != NULL; sp = sp->next)
 		psize += SPACEUSED(sp);
@@ -501,20 +492,23 @@ extern void *pseal(void *p) {
 			newdata += SPACEUSED(sp);
 #endif
 
-	assert (gcblocked >= 0);
+	assert(gcblocked >= 0);
 	++gcblocked;
 
 #if GCVERBOSE
 	for (sp = pspace; sp != NULL; sp = sp->next)
 		VERBOSE(("GC pspace = %ux ... %ux\n", sp->bot, sp->current));
 #endif
+	assert(old == NULL);
 	if (p != NULL) {
+		Space *savednew = new;
+		char *savedcurrent = new->current;
 		VERBOSE(("GC new space = %ux ... %ux\n", new->bot, new->top));
 
-		pmode = TRUE;
+		old = pspace;
 		p = forward(p);
-		(*(TAG(p))->scan)(p);
-		pmode = FALSE;
+		scanspace(savednew, savedcurrent);
+		old = NULL;
 	}
 
 #if GCINFO
@@ -533,10 +527,6 @@ extern void *pseal(void *p) {
 	else if (psize < minpspace / 2 && MIN_minpspace <= minpspace / 2)
 		minpspace /= 2;
 
-#if GCPROTECT
-	for (base = pspace; base->next != NULL; base = base->next)
-		;
-#endif
 	deprecate(pspace);
 	--gcblocked;
 	return p;

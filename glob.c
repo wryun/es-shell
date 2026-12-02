@@ -264,6 +264,7 @@ extern List *glob(List *list, StrList *quote, Binding *binding) {
 	StrList *qp;
 	Boolean doglobbing = FALSE;
 
+	Ref(Binding *, bp, binding);
 	for (lp = list, qp = quote; lp != NULL; lp = lp->next, qp = qp->next)
 		if (qp->str != QUOTED) {
 			assert(lp->term != NULL);
@@ -276,7 +277,7 @@ extern List *glob(List *list, StrList *quote, Binding *binding) {
 				Ref(List *, lr, lp);
 				Ref(StrList *, q0, quote);
 				Ref(StrList *, qr, qp);
-				str = expandhome(str, qp, binding);
+				str = expandhome(str, qp, bp);
 				tmp = mkstr(str);
 				lr->term = tmp;
 				lp = lr;
@@ -289,6 +290,7 @@ extern List *glob(List *list, StrList *quote, Binding *binding) {
 				doglobbing = TRUE;
 			RefEnd(str);
 		}
+	RefEnd(bp);
 
 	if (!doglobbing)
 		return list;

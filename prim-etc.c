@@ -93,26 +93,27 @@ PRIM(whatis) {
 	/* the logic in here is duplicated in eval() */
 	if (list == NULL || list->next != NULL)
 		fail("$&whatis", "usage: $&whatis program");
-	Ref(Term *, term, list->term);
+	Ref(List *, lp, list);
+	Ref(Term *, term, lp->term);
 	if (getclosure(term) == NULL) {
 		List *fn;
 		Ref(char *, prog, getstr(term));
 		assert(prog != NULL);
 		fn = varlookup2("fn-", prog, NULL);
 		if (fn != NULL)
-			list = fn;
+			lp = fn;
 		else {
 			if (isabsolute(prog)) {
 				char *error = checkexecutable(prog);
 				if (error != NULL)
 					fail("$&whatis", "%s: %s", prog, error);
 			} else
-				list = pathsearch(term);
+				lp = pathsearch(term);
 		}
 		RefEnd(prog);
 	}
 	RefEnd(term);
-	return list;
+	RefReturn(lp);
 }
 
 PRIM(split) {

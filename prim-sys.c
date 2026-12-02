@@ -275,11 +275,14 @@ static LIMIT_T parselimit(const Limit *limit, char *s) {
 	if (suf == timesuf && (t = strchr(s, ':')) != NULL) {
 		char *u;
 		lim = strtol(s, &u, 0) * 60;
-		if (u != t)
+		if (u != t || !isdigit((unsigned char) u[1]))
 			fail("$&limit", "%s %s: bad limit value", limit->name, s);
 		lim += strtol(u + 1, &t, 0);
-		if (t != NULL && *t == ':')
+		if (t != NULL && *t == ':') {
+			if (!isdigit((unsigned char) t[1]))
+				fail("$&limit", "%s %s: bad limit value", limit->name, s);
 			lim = lim * 60 + strtol(t + 1, &t, 0);
+		}
 		if (t != NULL && *t != '\0')
 			fail("$&limit", "%s %s: bad limit value", limit->name, s);
 	} else {
