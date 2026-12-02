@@ -71,22 +71,24 @@ typedef struct Here Here;
     FN = 264,                      /* FN  */
     REDIR = 265,                   /* REDIR  */
     DUP = 266,                     /* DUP  */
-    ANDAND = 267,                  /* ANDAND  */
-    BACKBACK = 268,                /* BACKBACK  */
-    BBFLAT = 269,                  /* BBFLAT  */
-    BFLAT = 270,                   /* BFLAT  */
-    EXTRACT = 271,                 /* EXTRACT  */
-    CALL = 272,                    /* CALL  */
-    COUNT = 273,                   /* COUNT  */
-    FLAT = 274,                    /* FLAT  */
-    OROR = 275,                    /* OROR  */
-    PRIM = 276,                    /* PRIM  */
-    SUB = 277,                     /* SUB  */
-    NL = 278,                      /* NL  */
-    ENDFILE = 279,                 /* ENDFILE  */
-    ERROR = 280,                   /* ERROR  */
-    MATCH = 281,                   /* MATCH  */
-    PIPE = 282                     /* PIPE  */
+    READFROM = 267,                /* READFROM  */
+    WRITETO = 268,                 /* WRITETO  */
+    ANDAND = 269,                  /* ANDAND  */
+    BACKBACK = 270,                /* BACKBACK  */
+    BBFLAT = 271,                  /* BBFLAT  */
+    BFLAT = 272,                   /* BFLAT  */
+    EXTRACT = 273,                 /* EXTRACT  */
+    CALL = 274,                    /* CALL  */
+    COUNT = 275,                   /* COUNT  */
+    FLAT = 276,                    /* FLAT  */
+    OROR = 277,                    /* OROR  */
+    PRIM = 278,                    /* PRIM  */
+    SUB = 279,                     /* SUB  */
+    NL = 280,                      /* NL  */
+    ENDFILE = 281,                 /* ENDFILE  */
+    ERROR = 282,                   /* ERROR  */
+    MATCH = 283,                   /* MATCH  */
+    PIPE = 284                     /* PIPE  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -95,13 +97,13 @@ typedef struct Here Here;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 39 "./parse.y"
+#line 40 "./parse.y"
 
 	Tree *tree;
 	char *str;
 	NodeKind kind;
 
-#line 105 "y.tab.h"
+#line 107 "y.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
