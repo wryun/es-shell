@@ -539,6 +539,10 @@ static Boolean Bconv(Format *f) {
 		fmtprint(f, "(pipe %d %d)", n->u[0].i, n->u[1].i);
 		break;
 
+	case nDevfd:
+		fmtprint(f, "(devfd %s %B)", n->u[0].s, n->u[1].p);
+		break;
+
 	case nList: {
 		fmtprint(f, "(list");
 		do {

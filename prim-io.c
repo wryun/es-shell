@@ -300,7 +300,7 @@ PRIM(readfrom) {
 	varpush(&push, var, lp);
 
 	ExceptionHandler
-		lp = eval1(cmd, evalflags);
+		lp = eval1(cmd, evalflags &~ eval_inchild);
 	CatchException (e)
 		close(p[0]);
 		ewaitfor(pid);
@@ -340,7 +340,7 @@ PRIM(writeto) {
 	varpush(&push, var, lp);
 
 	ExceptionHandler
-		lp = eval1(cmd, evalflags);
+		lp = eval1(cmd, evalflags &~ eval_inchild);
 	CatchException (e)
 		close(p[1]);
 		ewaitfor(pid);
