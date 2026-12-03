@@ -43,6 +43,7 @@ test 'limit' {
 
 	# limit parsing and printing
 	for ((resource set get) = (
+		cputime		unlimited	unlimited
 		descriptors	64	64
 		coredumpsize	0	0
 		cputime		2:30	150s

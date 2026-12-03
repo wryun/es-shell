@@ -88,7 +88,7 @@ test 'input edge cases' {
 	}
 
 	let ((status output) = <={$&backquote \n {$es -o <[0=] >[2=1]}}) {
-		assert {~ $status 1} 'running a closed stdin fails cleanly'
-		assert {!~ $output ()} 'running a closed stdin prints an error'
+		assert {~ $status 1} 'running a closed stdin fails cleanly - got:' $status
+		assert {!~ $output ()} 'running a closed stdin prints an error - got:' $output
 	}
 }
