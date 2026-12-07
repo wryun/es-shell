@@ -24,6 +24,7 @@ typedef struct Here Here;
 %token <str>	WORD QWORD
 %token		LOCAL LET FOR CLOSURE FN
 %token <tree>	REDIR DUP
+%token		READFROM WRITETO
 %token		ANDAND BACKBACK BBFLAT BFLAT EXTRACT CALL COUNT FLAT OROR PRIM SUB
 %token		NL ENDFILE ERROR
 %token		MATCH
@@ -73,23 +74,23 @@ cmdsan	: cmdsa			{ $$ = $1; }
 cmd	:		%prec LET		{ $$ = NULL; }
 	| simple				{ $$ = redirect(p, $1); if ($$ == &errornode) YYABORT; }
 	| redir cmd	%prec '!'		{ $$ = redirect(p, mk(nRedir, $1, $2)); if ($$ == &errornode) YYABORT; }
-	| first assign				{ $$ = mk(nAssign, $1, $2); }
-	| fn					{ $$ = $1; }
-	| binder nl '(' bindings ')' nl cmd	{ $$ = mk($1, $4, $7); }
+	| first assign				{ $$ = redirect(p, mk(nAssign, $1, $2)); }
+	| fn					{ $$ = redirect(p, $1); }
+	| binder nl '(' bindings ')' nl cmd	{ $$ = redirect(p, mk($1, $4, $7)); }
 	| cmd ANDAND nl cmd			{ $$ = mkseq("%and", $1, $4); }
 	| cmd OROR nl cmd			{ $$ = mkseq("%or", $1, $4); }
  	| cmd PIPE nl cmd			{ $$ = mkpipe($1, $2->u[0].i, $2->u[1].i, $4); }
 	| '!' caret cmd				{ $$ = prefix("%not", mk(nList, thunkify($3), NULL)); }
-	| '~' word words			{ $$ = mk(nMatch, $2, $3); }
-	| EXTRACT word words			{ $$ = mk(nExtract, $2, $3); }
-	| MATCH word nl '(' cases ')'		{ $$ = mkmatch($2, $5); }
+	| '~' word words			{ $$ = redirect(p, mk(nMatch, $2, $3)); }
+	| EXTRACT word words			{ $$ = redirect(p, mk(nExtract, $2, $3)); }
+	| MATCH word nl '(' cases ')'		{ $$ = mkmatch(p, $2, $5); }
 
 cases	: case				{ $$ = treecons($1, NULL); }
 	| cases ';' case		{ $$ = treeconsend($1, $3); }
 	| cases NL case			{ $$ = treeconsend($1, $3); }
 
 case	:				{ $$ = NULL; }
-	| word first			{ $$ = mk(nMatch, $1, thunkify($2)); }
+	| word first			{ $$ = mk(nMatch, $1, thunkify(redirect(p, $2))); }
 
 simple	: first				{ $$ = treecons($1, NULL); }
 	| first args			{ $$ = firstprepend($1, $2); }
@@ -128,6 +129,8 @@ comword	: param				{ $$ = $1; }
 	| '(' nlwords ')'		{ $$ = $2; }
 	| '{' body '}'			{ $$ = thunkify($2); }
 	| '@' params '{' body '}'	{ $$ = mklambda($2, $4); }
+	| READFROM body '}'		{ $$ = mk(nDevfd, "%readfrom", thunkify($2)); }
+	| WRITETO body '}'		{ $$ = mk(nDevfd, "%writeto", thunkify($2)); }
 	| '$' sword			{ $$ = mk(nVar, $2); }
 	| '$' sword SUB words ')'	{ $$ = mk(nVarsub, $2, $4); }
 	| CALL sword			{ $$ = mk(nCall, $2); }
