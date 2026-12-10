@@ -122,6 +122,7 @@ extern Closure *getclosureinrefscope(Term *term, Dict **refdictp);
 extern Term *termcat(Term *t1, Term *t2);
 extern Boolean termeq(Term *term, const char *s);
 extern Boolean isclosure(Term *term);
+extern Boolean isclosurestr(char *str);
 
 
 /* list.c */

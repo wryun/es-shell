@@ -138,35 +138,71 @@ test 'valid %closures' {
 		{result a b}
 		{result 'a b'}
 		{result $&b}
+		{result $&ref}
 		{result \e^';'}
+		{result 'a^()'}
+		{result '()^b^c'}
 		{result {}}
 		{result @ {}}
 	)) {
 		let (a = <=$test)
 		let (
-			c = `` \n {$es -c '''%closure(a='^$a^')echo{}''' >[2=1]}
-			l = `` \n {$es -c 'let (a='^$a^')echo {}'}
+			c = `` \n {$es -c '''%closure(a='^$a^'){echo {}}''' >[2=1]}
+			l = `` \n {$es -c 'let (a='^$a^'){echo {}}'}
 		) {
 			assert {~ $^c $^l} $a
 		}
 	}
 }
 
-# These %closures would require full glomming to make work right, which is a can
-# of worms.  Throw errors for them; they shouldn't be possible to produce with
-# normal code anyway.
+# These %closures are either bogus, or would require full glomming to make work
+# right, which is a can of worms.  Throw errors for them; they shouldn't be
+# possible to produce with normal code anyway.
 test 'bad %closures' {
-	for (test = (
-		'<={}'
-		'$x'
-		'$x(2)'
+	for (assignment = (
+		'a=<={}'
+		'a=$x'
+		'a=$x(2)'
+		'()=a'
+		'(a b)=1'
+		'$a=a'
+		'x=a^$b'
+		'{}={}'
+		'{a}^{b}'
+		'$&a = 1'
 	)) {
 		let ((status output) = <={$&backquote \n {
-			$es -c 'catch @ e {echo caught $e} {''%closure(a='^$test^')echo {ok}''}'
+			$es -c 'catch @ e {echo caught $e} {''%closure('^$assignment^'){echo {ok}}''}'
 		}}) {
-			assert {~ $output 'caught error $&parse'*} $test output
-			assert {~ $status 0} $test result
+			assert {~ $output 'caught error $&parse'*} $assignment output
+			assert {~ $status 0} $assignment result
 		}
+	}
+	for (body = (
+		'a=b'
+		'$&true'
+	)) {
+		let ((status output) = <={$&backquote \n {
+			$es -c 'catch @ e {echo caught $e} {''%closure(a=b)'^$body^'''}'
+		}}) {
+			assert {~ $output 'caught error $&parse'*} $body body output
+			assert {~ $status 0} $body body result
+		}
+	}
+}
+
+test 'almost-%closures' {
+	for (env-str = (
+		'{"a": 2, "url": "http://zombo.com?q1=a&q2=b"}'
+		'%closure(s are cool!)'
+		'@user {here; there}'
+	)) {
+		let (output = `` \n {local (s = $env-str) $es -c 'echo $s'})
+		assert {~ $output $env-str} env str $output is not mangled
+	}
+	local (fn-%closurefoo = @ {echo hello})
+	let (output = `` \n {$es -c '''%closurefoo'''}) {
+		assert {~ $output hello} '"%closure" can be evaluated'
 	}
 }
 
