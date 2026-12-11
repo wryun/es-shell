@@ -416,14 +416,14 @@ extern void initvars(void) {
 /* importvar -- import a single environment variable */
 static void importvar(char *name0, char *value, Dict **refdictp) {
 	char sep[2] = { ENV_SEPARATOR, '\0' };
-	List *list;
 
 	Ref(char *, name, name0);
 	Ref(List *, defn, NULL);
 	defn = fsplit(sep, mklist(mkstr(value), NULL), FALSE);
-	gcdisable();
 
 	if (strchr(value, ENV_ESCAPE) != NULL) {
+		List *list;
+		gcdisable();
 		for (list = defn; list != NULL; list = list->next) {
 			int offset = 0;
 			const char *word = list->term->str;
@@ -460,16 +460,23 @@ static void importvar(char *name0, char *value, Dict **refdictp) {
 				}
 			}
 		}
+		gcenable();
 	}
-	for (list = defn; list != NULL; list = list->next) {
-		Closure *c = getclosureinrefscope(list->term, refdictp);
-		if (c != NULL) {
-			Term *t = mkterm(NULL, c);
-			list->term = t;
+	if (refdictp != NULL) {
+		Ref(List *, list, defn);
+		for (list = defn; list != NULL; list = list->next) {
+			if (isclosurestr(list->term->str)) {
+				ExceptionHandler
+					getclosureinrefscope(list->term, refdictp);
+				CatchException (e)
+					if (!termeq(e->term, "error"))
+						throw(e);
+				EndExceptionHandler
+			}
 		}
+		RefEnd(list);
 	}
 
-	gcenable();
 	vardef0(name, NULL, defn, TRUE);
 	RefEnd2(defn, name);
 }

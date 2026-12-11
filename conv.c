@@ -228,7 +228,7 @@ static RefSet *refsetfrombinding(Binding *b, RefSet *rs) {
 		if (p == NULL || p->count <= 2)
 			for (lp = b->defn; lp != NULL; lp = lp->next) {
 				Closure *c;
-				if ((c = getclosure(lp->term)) != NULL)
+				if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
 					rs = refsetfrombinding(c->binding, rs);
 			}
 	}
@@ -262,8 +262,8 @@ static RefSet *refset = NULL;
 
 extern void refsetfromlist(List *lp) {
 	for (; lp != NULL; lp = lp->next) {
-		Closure *c = getclosure(lp->term);
-		if (c != NULL)
+		Closure *c;
+		if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
 			refset = refsetfrombinding(c->binding, refset);
 	}
 }
