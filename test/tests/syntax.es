@@ -105,9 +105,19 @@ test 'complex variables' {
 		'$(foo bar)'
 		'$(foo^$bar)'
 		'$(<={foo})'
+		'$(a.b)'
+		'$(~~)'
 	)) {
 		assert {~ `` \n {eval echo '{'$syntax'}'} '{'^$syntax^'}'}
 	}
+}
+
+# TODO: move this test to a better place and work out `var` itself harder
+test 'var output' {
+	local (x = hello)		assert {~ `` \n {var x} 'x = hello'}
+	local (x = a 'b c' d)		assert {~ `` \n {var x} 'x = a ''b c'' d'}
+	local (x = '*' '[a-z]')		assert {~ `` \n {var x} 'x = ''*'' ''[a-z]'''}
+	local (x = '~root' 'a~b')	assert {~ `` \n {var x} 'x = ''~root'' a~b'}
 }
 
 test 'precedence' {
@@ -117,13 +127,15 @@ test 'precedence' {
 		'!a && b'		'%and {%not {a}} {b}'
 		'!a || b'		'%or {%not {a}} {b}'
 		'!a & b'		'%seq {%background {%not {a}}} {b}'
-		'!a | b'		'%not {%pipe {a} 1 0 {b}}'
+		'!a | b'		'%not {%pipe {a} 1 0 {b}}'  # weird
 		'let (a=b) x && y'	'let(a=b)%and {x} {y}'
 		'let (a=b) x || y'	'let(a=b)%or {x} {y}'
 		'let (a=b) x & y'	'%seq {%background {let(a=b)x}} {y}'
 		'let (a=b) x | y'	'let(a=b)%pipe {x} 1 0 {y}'
 		'a && b > c'		'%and {a} {%create 1 <={%one c} {b}}'
 		'a | b > c'		'%pipe {a} 1 0 {%create 1 <={%one c} {b}}'
+		'a > b | c'		'%pipe {%create 1 <={%one b} {a}} 1 0 {c}'
+		'> b a | c'		'%pipe {%create 1 <={%one b} {a}} 1 0 {c}'
 		'let (a=b) c > d'	'let(a=b)%create 1 <={%one d} {c}'
 	)) {
 		assert {~ `` \n {eval echo '{'$have'}'} '{'$want'}'}
@@ -145,12 +157,13 @@ test 'valid %closures' {
 		{result {}}
 		{result @ {}}
 	)) {
-		let (a = <=$test)
+		local (a = <=$test)
+		let (name = <={~~ <={%var a} 'a = '*})
 		let (
 			c = `` \n {$es -c '''%closure(a='^$a^'){echo {}}''' >[2=1]}
 			l = `` \n {$es -c 'let (a='^$a^'){echo {}}'}
 		) {
-			assert {~ $^c $^l} $a
+			assert {~ $^c $^l} $name
 		}
 	}
 }

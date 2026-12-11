@@ -317,7 +317,7 @@ PRIM(limit) {
 			long n;
 			struct rlimit rlim;
 			getrlimit(lim->flag, &rlim);
-			if ((n = parselimit(lim, getstr(lp->term))) < 0)
+			if ((n = parselimit(lim, getstr(lp->term))) < 0 && n != RLIM_INFINITY)
 				fail("$&limit", "%s: bad limit value", getstr(lp->term));
 			if (hard)
 				rlim.rlim_max = (LIMIT_T)n;
