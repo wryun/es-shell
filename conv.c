@@ -293,10 +293,15 @@ static Boolean Cconv(Format *f) {
 	Tree *tree = closure->tree;
 	Binding *binding = closure->binding;
 	Boolean altform = (f->flags & FMT_altform) != 0;
-	Boolean makerefset = (refset == NULL);
+	Boolean makerefset = (refset == NULL
+			|| (binding != NULL && findbinding(refset, binding) == NULL));
+	RefSet *prev = refset;
+	int previd = refid;
 
-	if (makerefset)
+	if (makerefset) {
 		refset = refsetfrombinding(binding, NULL);
+		refid = 0;
+	}
 
 	if (altform)
 		fmtprint(f, "%S", str("%C", closure));
@@ -310,8 +315,8 @@ static Boolean Cconv(Format *f) {
 	}
 	if (makerefset) {
 		freerefset(refset);
-		refset = NULL;
-		refid = 0;
+		refset = prev;
+		refid = previd;
 	}
 	return FALSE;
 }
