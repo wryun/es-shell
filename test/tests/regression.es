@@ -118,6 +118,9 @@ EOF
 	local (fn %pathsearch {result '{true}'}) assert {notacommand}
 	assert {~ <={$&whatis '{echo hi}'} '{echo hi}'}
 	let (x = 1) let (r = ~ ~) assert {~ $#r 2}
+
+	assert {$es -c 'let (x=) local (a={}) let (y=) $&var a {}; true'}
+	assert {$es -c 'catch @ {} {var ''''}; catch @ {} {var ''''}; true'}
 }
 
 # These tests are based on notes in the CHANGES file from the pre-git days.
