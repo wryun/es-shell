@@ -121,6 +121,19 @@ EOF
 
 	assert {$es -c 'let (x=) local (a={}) let (y=) $&var a {}; true'}
 	assert {$es -c 'catch @ {} {var ''''}; catch @ {} {var ''''}; true'}
+
+	let (tmp1 = `{mktemp fd1.XXXXXX}; tmp2 = `{mktemp fd2.XXXXXX})
+	unwind-protect {
+		let (fd = <=%newfd)
+		let (fd2 = `{expr $fd + 1}) {
+			%create $fd2 $tmp1 {echo hi > $tmp2}
+			assert {~  `{cat $tmp1} ()}
+			assert {!~ `{cat $tmp2} ()}
+		}
+	} {
+		rm -f $tmp1 $tmp2
+	}
+	assert {%close <=%newfd {echo hi > /dev/null}}
 }
 
 # These tests are based on notes in the CHANGES file from the pre-git days.
