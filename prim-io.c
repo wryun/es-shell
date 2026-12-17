@@ -192,20 +192,19 @@ PRIM(here) {
 	}
 
 	close(p[1]);
+	/* ignore eval_inchild so that undefer() always closes p[0] */
 	ticket = defer_mvfd(TRUE, p[0], fd);
 
 	ExceptionHandler
 		lp = eval(cmd, NULL, evalflags);
 	CatchException (e)
 		undefer(ticket);
-		close(p[0]);
 		if (pid > 0)
 			ewaitfor(pid);
 		throw(e);
 	EndExceptionHandler
 
 	undefer(ticket);
-	close(p[0]);
 	if (pid > 0) {
 		status = ewaitfor(pid);
 		printstatus(0, status);
