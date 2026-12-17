@@ -76,17 +76,17 @@ extern int defer_close(Boolean parent, int fd) {
 	return pushdefer(parent, -1, fd);
 }
 
-extern void undefer(int ticket, Boolean doclose) {
-	if (ticket != UNREGISTERED) {
-		Defer *defer;
-		assert(ticket >= 0);
-		assert(defcount > 0);
-		defer = &deftab[--defcount];
-		assert(ticket == defcount);
-		unregisterfd(&defer->realfd);
-		if (doclose && defer->realfd != -1)
-			close(defer->realfd);
-	}
+extern void undefer(int ticket) {
+	Defer *defer;
+	if (ticket == UNREGISTERED)
+		return;
+	assert(ticket >= 0);
+	assert(defcount > 0);
+	defer = &deftab[--defcount];
+	assert(ticket == defcount);
+	unregisterfd(&defer->realfd);
+	if (defer->realfd != -1)
+		close(defer->realfd);
 }
 
 /* fdmap -- turn a deferred (user) fd into a real fd */
