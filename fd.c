@@ -52,12 +52,12 @@ static int pushdefer(Boolean parent, int realfd, int userfd) {
 			defmax += 10;
 			deftab = erealloc(deftab, defmax * sizeof (Defer));
 			for (i = 0; i < defcount; i++)
-				registerfd(&deftab[i].realfd, TRUE);
+				registerfd(&deftab[i].realfd, fd_closeonfork);
 		}
 		defer = &deftab[defcount++];
 		defer->realfd = realfd;
 		defer->userfd = userfd;
-		registerfd(&defer->realfd, TRUE);
+		registerfd(&defer->realfd, fd_closeonfork);
 		return defcount - 1;
 	} else {
 		dodeferred(realfd, userfd);
@@ -127,14 +127,14 @@ static void remapfds(void) {
 
 typedef struct {
 	int *fdp;
-	Boolean closeonfork;
+	FdPolicy policy;
 } Reserve;
 
 static Reserve *reserved = NULL;
 static int rescount = 0, resmax = 0;
 
 /* registerfd -- reserve a file descriptor for es */
-extern void registerfd(int *fdp, Boolean closeonfork) {
+extern void registerfd(int *fdp, FdPolicy policy) {
 #if ASSERTIONS
 	int i;
 	for (i = 0; i < rescount; i++)
@@ -145,7 +145,9 @@ extern void registerfd(int *fdp, Boolean closeonfork) {
 		reserved = erealloc(reserved, resmax * sizeof (Reserve));
 	}
 	reserved[rescount].fdp = fdp;
-	reserved[rescount].closeonfork = closeonfork;
+	reserved[rescount].policy = policy;
+	if (*fdp >= 0 && policy == fd_closeonexec)
+		setcloexec(*fdp);
 	rescount++;
 }
 
@@ -168,7 +170,7 @@ extern void closefds(void) {
 	remapfds();
 	for (i = 0; i < rescount; i++) {
 		Reserve *r = &reserved[i];
-		if (r->closeonfork) {
+		if (r->policy == fd_closeonfork) {
 			int fd = *r->fdp;
 			if (fd >= 3)
 				close(fd);

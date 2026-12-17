@@ -297,7 +297,7 @@ extern List *runfd(int fd, const char *name, int flags) {
 	memzero(&in, sizeof (Input));
 	in.lineno = 1;
 	in.fd = fd;
-	registerfd(&in.fd, TRUE);
+	registerfd(&in.fd, fd_closeonfork);
 	in.name = (name == NULL) ? str("fd %d", fd) : name;
 
 	RefAdd(in.name);

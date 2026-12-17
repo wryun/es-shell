@@ -101,7 +101,8 @@ extern void mvfd(int old, int new);
 extern int newfd(void);
 
 #define	UNREGISTERED	(-999)
-extern void registerfd(int *fdp, Boolean closeonfork);
+typedef enum { fd_keep, fd_closeonfork, fd_closeonexec } FdPolicy;
+extern void registerfd(int *fdp, FdPolicy policy);
 extern void unregisterfd(int *fdp);
 extern void releasefd(int fd);
 extern void closefds(void);
@@ -363,7 +364,8 @@ extern void unblocksignals(void);
 
 typedef enum { oOpen, oCreate, oAppend, oReadWrite, oReadCreate, oReadAppend } OpenKind;
 extern int eopen(char *name, OpenKind k);
-extern int opendevzero(void);
+extern int setminfd(int fd);
+extern int setcloexec(int fd);
 extern int opentty(void);
 
 

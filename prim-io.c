@@ -137,10 +137,10 @@ static int pipefork(int p[2], int *extra) {
 	if (pipe(p) == -1)
 		fail(caller, "pipe: %s", esstrerror(errno));
 
-	registerfd(&p[0], FALSE);
-	registerfd(&p[1], FALSE);
+	registerfd(&p[0], fd_keep);
+	registerfd(&p[1], fd_keep);
 	if (extra != NULL)
-		registerfd(extra, FALSE);
+		registerfd(extra, fd_keep);
 
 	ExceptionHandler
 		pid = efork(TRUE, FALSE);
