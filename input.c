@@ -132,13 +132,15 @@ extern void unget(Parser *p, int c) {
 
 static void initbuf(Input *in) {
 	const char *initial = in->str;
-	in->buflen = initial == NULL ? BUFSIZE : strlen(initial);
-	in->bufbegin = in->buf = ealloc(in->buflen);
-	if (initial != NULL) {
+	if (initial != NULL && *initial != '\0') {
+		in->buflen = strlen(initial);
+		in->bufbegin = in->buf = ealloc(in->buflen);
 		memcpy(in->buf, initial, in->buflen);
 		in->bufend = in->bufbegin + in->buflen;
-	} else
-		in->bufend = in->bufbegin;
+	} else {
+		in->buflen = BUFSIZE;
+		in->bufbegin = in->buf = in->bufend = ealloc(in->buflen);
+	}
 }
 
 /*
