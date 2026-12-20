@@ -116,7 +116,7 @@ extern int get(Parser *p) {
 		}
 		if (in->runflags & run_echoinput) {
 			char buf = (char)c;
-			ewrite(2, &buf, 1);
+			ewrite(fdmap(2), &buf, 1);
 		}
 	}
 	if (c == '\n')
