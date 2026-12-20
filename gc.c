@@ -79,7 +79,11 @@ static void *take(size_t n) {
 #ifdef MAP_ANONYMOUS
 	addr = mmap(0, n, PROT_READ|PROT_WRITE,	MAP_PRIVATE|MAP_ANONYMOUS, -1, 0);
 #else
-	int devzero = opendevzero();
+	static int devzero = -1;
+	if (devzero == -1) {
+		devzero = setminfd(eopen("/dev/zero", oOpen));
+		registerfd(&devzero, fd_closeonexec);
+	}
 	addr = mmap(0, n, PROT_READ|PROT_WRITE, MAP_PRIVATE, devzero, 0);
 #endif
 	if (addr == MAP_FAILED)
