@@ -2123,14 +2123,20 @@ The
 .Cr \-h
 flag displays/alters the hard
 limits.
-The resources which can be shown or altered are
+The resources which can be shown or altered are, depending on operating system
+support,
 .Cr cputime ,
 .Cr filesize ,
 .Cr datasize ,
 .Cr stacksize ,
-.Cr coredumpsize
+.Cr coredumpsize ,
+.Cr memoryuse ,
+.Cr memorysize ,
+.Cr lockedmemory ,
+.Cr descriptors ,
+.Cr processes ,
 and
-.Cr memoryuse .
+.Cr filelocks .
 For
 example:
 .Ds
