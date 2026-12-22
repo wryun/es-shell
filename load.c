@@ -1,0 +1,145 @@
+/* load.c -- binary image decoder for initial.es */
+
+#include "es.h"
+#include "dump.h"
+#include "term.h"
+
+
+/* duplicated from gc.c */
+#define ALIGN(n)	(((n) + sizeof (void *) - 1) &~ (sizeof (void *) - 1))
+
+struct Loader {
+	Image *img;		/* source data */
+	unsigned char *bcur;	/* binary encoded data cursor */
+	char **strings;		/* string[]: id -> char (built-in) */
+	char *acur;		/* memory space cursor */
+};
+
+/* bump-allocated arena & helpers */
+static void *bumpalloc(struct Loader *ld, size_t n) {
+	void *p = ld->acur;
+	ld->acur += ALIGN(n);
+	return p;
+}
+
+/* readers + decoders */
+
+static unsigned int readbyte(struct Loader *ld) {
+	return *ld->bcur++;
+}
+
+/* LEB128-decode an unsigned int */
+static size_t readint(struct Loader *ld) {
+	size_t v = 0;
+	unsigned int shift = 0, byte = 0;
+	do {
+		byte = readbyte(ld);
+		v |= ((size_t) (byte & 0x7f)) << shift;
+		shift += 7;
+	} while ((byte & 0x80) != 0);
+	return v;
+}
+
+static char *readstr(struct Loader *ld) {
+	return ld->strings[readint(ld)];
+}
+
+static Tree *decodetree(struct Loader *ld) {
+	NodeKind kind;
+	Tree *node;
+	unsigned int op = readbyte(ld);
+
+	if (op == DUMP_TREE_NULL)
+		return NULL;
+
+	switch ((kind = (NodeKind) (op - DUMP_TREE_BASE))) {
+	case nWord: case nQword: case nPrim:
+		node = bumpalloc(ld, offsetof(Tree, u[1]));
+		node->kind = kind;
+		node->u[0].s = readstr(ld);
+		return node;
+	case nCall: case nThunk: case nVar:
+		node = bumpalloc(ld, offsetof(Tree, u[1]));
+		node->kind = kind;
+		node->u[0].p = decodetree(ld);
+		return node;
+	default: /* assume Tree2 */
+		node = bumpalloc(ld, offsetof(Tree, u[2]));
+		node->kind = kind;
+		node->u[0].p = decodetree(ld);
+		node->u[1].p = decodetree(ld);
+		return node;
+	}
+}
+
+static Term *decodeterm(struct Loader *ld) {
+	Term *term = bumpalloc(ld, sizeof(Term));
+	char tag = readbyte(ld);
+	switch (tag) {
+	case DUMP_TERM_STR:
+		term->str = readstr(ld);
+		term->closure = NULL;
+		break;
+	case DUMP_TERM_CLO:
+		term->str = NULL;
+		term->closure = bumpalloc(ld, sizeof(Closure));
+		term->closure->binding = NULL;
+		term->closure->tree = decodetree(ld);
+		break;
+	default:
+		panic("loadinitial: bad term tag %ux", tag);
+	}
+	return term;
+}
+
+static List *decodelist(struct Loader *ld) {
+	size_t i, len = readint(ld);
+	List *head = NULL, **tailp = &head;
+	for (i = 0; i < len; i++) {
+		List *node = bumpalloc(ld, sizeof(List));
+		node->term = decodeterm(ld);
+		*tailp = node;
+		tailp = &node->next;
+	}
+	*tailp = NULL;
+	return head;
+}
+
+
+/* loadinitial -- unpack an Image into an arena and perform its definitions */
+
+extern void loadinitial(Image *img) {
+	size_t i, asize;
+	struct Loader ld;
+
+	ld.img = img;
+	ld.bcur = img->bin;
+
+	asize = img->ntree1 * ALIGN(offsetof(Tree, u[1]))
+		     + img->ntree2 * ALIGN(offsetof(Tree, u[2]))
+		     + img->nclosure * ALIGN(sizeof(Closure))
+		     + img->nterm * ALIGN(sizeof(Term))
+		     + img->nlist * ALIGN(sizeof(List));
+
+	ld.acur = ealloc(asize);
+
+	/* load up string reference array */
+	ld.strings = img->nstrings == 0 ? NULL : ealloc(img->nstrings * sizeof(char *));
+	if (img->nstrings > 0) {
+		char *p = img->strings;
+		for (i = 0; i < img->nstrings; i++) {
+			ld.strings[i] = p;
+			p += strlen(p) + 1;
+		}
+	}
+
+	/* load up and apply definitions */
+	for (i = 0; i < img->ndefs; i++) {
+		char *name = readstr(&ld);
+		List *val = decodelist(&ld);
+		vardef(name, NULL, val);
+	}
+
+	if (ld.strings != NULL)
+		efree(ld.strings);
+}
