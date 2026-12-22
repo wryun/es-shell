@@ -101,7 +101,8 @@ extern void mvfd(int old, int new);
 extern int newfd(void);
 
 #define	UNREGISTERED	(-999)
-extern void registerfd(int *fdp, Boolean closeonfork);
+typedef enum { fd_keep, fd_closeonfork, fd_closeonexec } FdPolicy;
+extern void registerfd(int *fdp, FdPolicy policy);
 extern void unregisterfd(int *fdp);
 extern void releasefd(int fd);
 extern void closefds(void);
@@ -109,7 +110,7 @@ extern void closefds(void);
 extern int fdmap(int fd);
 extern int defer_mvfd(Boolean parent, int old, int new);
 extern int defer_close(Boolean parent, int fd);
-extern void undefer(int ticket, Boolean doclose);
+extern void undefer(int ticket);
 
 
 /* term.c */
@@ -122,6 +123,7 @@ extern Closure *getclosureinrefscope(Term *term, Dict **refdictp);
 extern Term *termcat(Term *t1, Term *t2);
 extern Boolean termeq(Term *term, const char *s);
 extern Boolean isclosure(Term *term);
+extern Boolean isclosurestr(char *str);
 
 
 /* list.c */
@@ -361,6 +363,8 @@ extern void unblocksignals(void);
 
 typedef enum { oOpen, oCreate, oAppend, oReadWrite, oReadCreate, oReadAppend } OpenKind;
 extern int eopen(char *name, OpenKind k);
+extern int setminfd(int fd);
+extern int setcloexec(int fd);
 extern int opentty(void);
 
 

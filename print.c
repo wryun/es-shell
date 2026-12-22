@@ -229,7 +229,8 @@ extern void fmtappend(Format *format, const char *s, size_t len) {
 		format->buf += split;
 		s += split;
 		len -= split;
-		(*format->grow)(format, len);
+		if ((*format->grow)(format, len) != 0)
+			return;
 	}
 	memcpy(format->buf, s, len);
 	format->buf += len;
@@ -298,13 +299,24 @@ static int fprint_flush(Format *format, size_t UNUSED more) {
 	size_t n = format->buf - format->bufbegin;
 	char *buf = format->bufbegin;
 
-	format->flushed += n;
 	format->buf = format->bufbegin;
+	if (format->error != 0)
+		return format->error;
 	while (n != 0) {
-		int written = write(format->u.n, buf, n);
-		if (written == -1)
+		ssize_t written = write(format->u.n, buf, n);
+		if (written == -1) {
+			if (errno == EINTR) {
+				SIGCHK();
+				continue;
+			}
+			format->error = errno;
 			return errno;
+		}
+		if (written == 0)
+			break;
+		buf += written;
 		n -= written;
+		format->flushed += written;
 	}
 	return 0;
 }
@@ -318,6 +330,7 @@ static int fdprint(Format *format, int fd, const char *fmt) {
 	format->bufend	= buf + sizeof buf;
 	format->grow	= fprint_flush;
 	format->flushed	= 0;
+	format->error	= 0;
 	format->u.n	= fdmap(fd);
 
 	gcdisable();

@@ -114,16 +114,21 @@ PRIM(var) {
 	Ref(List *, result, NULL);
 	gcdisable();
 	startrefscope();
-	for (lp = list; lp != NULL; lp = lp->next)
-		refsetfromlist(varlookup(getstr(lp->term), NULL));
-	for (lp = list; lp != NULL; lp = lp->next) {
-		char *name;
-		List *defn;
-		name = getstr(lp->term);
-		defn = varlookup(name, NULL);
-		result = mklist(mkstr(str("%S = %#L", name, defn, " ")), result);
-		reprintrefscope();
-	}
+	ExceptionHandler
+		for (lp = list; lp != NULL; lp = lp->next)
+			refsetfromlist(varlookup(getstr(lp->term), NULL));
+		for (lp = list; lp != NULL; lp = lp->next) {
+			char *name;
+			List *defn;
+			name = getstr(lp->term);
+			defn = varlookup(name, NULL);
+			result = mklist(mkstr(str("%S = %#L", name, defn, " ")), result);
+			reprintrefscope();
+		}
+	CatchException (e)
+		endrefscope();
+		throw(e);
+	EndExceptionHandler
 	endrefscope();
 	gcenable();
 	result = reverse(result);

@@ -108,7 +108,7 @@ int main(int argc, char **argv0) {
 	volatile int runflags = 0;		/* -[einvxL] */
 	volatile Boolean protected = FALSE;	/* -p */
 	volatile Boolean allowquit = FALSE;	/* -d */
-	volatile Boolean cmd_stdin = FALSE;		/* -s */
+	volatile Boolean cmd_stdin = FALSE;	/* -s */
 	volatile Boolean loginshell = FALSE;	/* -l or $0[0] == '-' */
 	Boolean keepclosed = FALSE;		/* -o */
 	Ref(const char *volatile, cmd, NULL);	/* -c */

@@ -64,4 +64,12 @@ test 'parser' {
 			result $l
 		}
 	}} '{fn-^zoom=@ *{%seq {this is one} {let(z=a a a){this is three}}}}'}
+
+	# parse during startup
+	local (foo = bar) local (set-foo = {catch @ {echo $*} {$&parse}}) {
+		let ((status output) = <={$&backquote \n {$es -c true >[2=1]}}) {
+			assert {~ $status 0}
+			assert {~ $output *'no input source'*}
+		}
+	}
 }

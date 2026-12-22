@@ -27,12 +27,13 @@ extern Term *mkstr(char *str) {
 
 extern Closure *getclosure(Term *term) {
 	if (term->closure == NULL) {
+		extern const char nw[];
 		char *s = term->str;
 		assert(s != NULL);
 		if (
-			((*s == '{' || *s == '@') && s[strlen(s) - 1] == '}')
+			((*s == '{' || (*s == '@' && nw[(unsigned char)s[1]])) && s[strlen(s) - 1] == '}')
 			|| (*s == '$' && s[1] == '&')
-			|| hasprefix(s, "%closure")
+			|| isclosurestr(s)
 		) {
 			Closure *c;
 			Ref(Term *, tp, term);
@@ -55,11 +56,7 @@ extern Closure *getclosureinrefscope(Term *term, Dict **refdictp) {
 	if (term->closure == NULL) {
 		char *s = term->str;
 		assert(s != NULL);
-		if (
-			((*s == '{' || *s == '@') && s[strlen(s) - 1] == '}')
-			|| (*s == '$' && s[1] == '&')
-			|| hasprefix(s, "%closure")
-		) {
+		if (hasprefix(s, "%closure")) {
 			Closure *c;
 			Ref(Term *, tp, term);
 			Ref(Tree *, np, parsestring(s));
@@ -134,4 +131,13 @@ extern Boolean termeq(Term *term, const char *s) {
 extern Boolean isclosure(Term *term) {
 	assert(term != NULL);
 	return term->closure != NULL;
+}
+
+extern Boolean isclosurestr(char *s) {
+	if (!hasprefix(s, "%closure"))
+		return FALSE;
+	s += 8;
+	while (*s == ' ' || *s == '\t' || *s == '\n')
+		s++;
+	return (*s == '(');
 }
