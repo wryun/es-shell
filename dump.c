@@ -7,7 +7,17 @@
 #include "term.h"
 
 /*
- * TODO: commentary
+ * dump.c runs the script initial.es, and then prints binary-encoded C data
+ * structures to represent the state of the shell's variables after the script
+ * has completed.
+ *
+ * since these are read-only they cannot point to structures that need to be
+ * garbage-collected.  (think of this like a very old generation in a
+ * generational collector.)  top-level `let` statements cannot be represented.
+ *
+ * dump.h describes the format of the encoding.  in order that addresses are
+ * internally consistent, garbage collection is disabled during the dumping
+ * process.
  */
 
 /*
@@ -94,7 +104,8 @@ static void mkstrings(void) {
 			maxcount = s->count;
 	}
 	strings = ealloc(nstrings * sizeof(char *));
-	/* add strings to strings in descending order of count
+	/* add strings to strings in descending order of count, so that the most
+	 * commonly-used strings are represented most efficiently as LEB128 ints
 	 * yes, this is O(n^2). it does not matter */
 	for (; maxcount > 0; maxcount--)
 		for (s = set; s != NULL; s = s->next)
@@ -117,6 +128,7 @@ static void encodeint(size_t i) {
 	} while (i != 0);
 }
 
+/* encode a string as its LEB128-encoded index in the strings array */
 static void encodestr(char *str) {
 	size_t i;
 	for (i = 0; i < nstrings; i++) {
@@ -125,7 +137,7 @@ static void encodestr(char *str) {
 			return;
 		}
 	}
-	panic("stringpos: '%s' not found in strings", str);
+	panic("encodestr: '%s' not found in strings", str);
 }
 
 static void encodetree(Tree *tree) {
@@ -181,8 +193,32 @@ static void encodelist(List *list) {
 	}
 }
 
+typedef struct Bincomment Bincomment;
+struct Bincomment {
+	size_t offset;
+	char *comment;
+	Bincomment *next;
+};
+Bincomment *comments;
+
+static void addcomment(char *str) {
+	Bincomment *cp;
+	if (comments == NULL) {
+		cp = comments = ealloc(sizeof(Bincomment));
+	} else {
+		for (cp = comments; cp->next != NULL; cp = cp->next)
+			;
+		cp->next = ealloc(sizeof(Bincomment));
+		cp = cp->next;
+	}
+	cp->comment = str;
+	cp->offset = buf->current;
+	cp->next = NULL;
+}
+
 static void encodedef(char *key, Var *var) {
 	ndefs++;
+	addcomment(key);
 	encodestr(key);
 	encodelist(var->defn);
 }
@@ -214,6 +250,21 @@ static void mkbinbuffer(void) {
  * functions to take the built data structures and dump them as C source
  */
 
+static void dumpchar(unsigned char c) {
+	switch (c) {
+	case '\a':	print("'\\a'");		break;
+	case '\b':	print("'\\b'");		break;
+	case '\f':	print("'\\f'");		break;
+	case '\n':	print("'\\n'");		break;
+	case '\r':	print("'\\r'");		break;
+	case '\t':	print("'\\t'");		break;
+	case '\'':	print("'\\''");		break;
+	case '\\':	print("'\\\\'");	break;
+	default:	print(isprint(c) ? "'%c'" :"%d", c); break;
+	}
+	print(",");
+}
+
 static void dumpstrings(void) {
 	size_t i;
 	print("static char initial_strings[] = {\n");
@@ -222,11 +273,10 @@ static void dumpstrings(void) {
 		return;
 	}
 	for (i = 0; i < nstrings; i++) {
-		const unsigned char *s = (const unsigned char *)strings[i];
-		print("\t/* %uld: %s */ ", i, s);
-		/* TODO: make this nicer */
+		unsigned char *s = (unsigned char *)strings[i];
+		print("\t/* %d */ ", i);
 		for (; *s != '\0'; s++)
-			print("0x%ux,", *s);
+			dumpchar(*s);
 		print("0,\n");
 	}
 	print("};\n\n");
@@ -234,22 +284,30 @@ static void dumpstrings(void) {
 
 static void dumpbinbuffer(void) {
 	size_t i, col = 0;
+	Bincomment *cp = comments;
 	print("static unsigned char initial_bin[] = {\n");
 	if (buf->current == 0) {
 		print("\t0 /* empty */\n};\n\n");
 		return;
 	}
 	for (i = 0; i < buf->current; i++) {
-		/* TODO: format this nicely, with line breaks & commented var
-		 * names */
-		print("%s", col++ == 0 ? "\t": " ");
+		if (cp != NULL && i == cp->offset) {
+			if (col != 0) {
+				print("\n");
+				col = 0;
+			}
+			print("\t/* %s */\n", cp->comment);
+			cp = cp->next;
+		}
+		print("%s", col == 0 ? "\t" : " ");
 		print("0x%ux,", (unsigned char) buf->str[i]);
-		if (col == 12) {
+		col++;
+		if (col == 12 || i == buf->current - 1) {
 			print("\n");
 			col = 0;
 		}
 	}
-	print("\n};\n\n");
+	print("};\n\n");
 }
 
 
@@ -263,7 +321,6 @@ static void printheader(List *title) {
 
 extern void runinitial(void) {
 	List *title = runfd(0, "initial.es", 0);
-	Buffer *buf = openbuffer(4096);
 
 	gcdisable();
 

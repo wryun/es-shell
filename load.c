@@ -123,7 +123,7 @@ extern void loadinitial(Image *img) {
 
 	ld.acur = ealloc(asize);
 
-	/* load up string reference array */
+	/* load up auxiliary string reference array */
 	ld.strings = img->nstrings == 0 ? NULL : ealloc(img->nstrings * sizeof(char *));
 	if (img->nstrings > 0) {
 		char *p = img->strings;
