@@ -267,7 +267,7 @@ static void dumpchar(unsigned char c) {
 
 static void dumpstrings(void) {
 	size_t i;
-	print("static char initial_strings[] = {\n");
+	print("static const char initial_strings[] = {\n");
 	if (nstrings == 0) {
 		print("\t0 /* empty */\n};\n\n");
 		return;
@@ -285,7 +285,7 @@ static void dumpstrings(void) {
 static void dumpbinbuffer(void) {
 	size_t i, col = 0;
 	Bincomment *cp = comments;
-	print("static unsigned char initial_bin[] = {\n");
+	print("static const unsigned char initial_bin[] = {\n");
 	if (buf->current == 0) {
 		print("\t0 /* empty */\n};\n\n");
 		return;
@@ -331,7 +331,7 @@ extern void runinitial(void) {
 	dumpstrings();
 	dumpbinbuffer();
 
-	print("static Image initial = {\n");
+	print("static const Image initial = {\n");
 	print("\tinitial_strings,\n");
 	print("\tinitial_bin,\n");
 	print("\t%uld,\t/* nstrings */\n", (unsigned long) nstrings);

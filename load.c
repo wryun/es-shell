@@ -9,10 +9,10 @@
 #define ALIGN(n)	(((n) + sizeof (void *) - 1) &~ (sizeof (void *) - 1))
 
 struct Loader {
-	Image *img;		/* source data */
-	unsigned char *bcur;	/* binary encoded data cursor */
-	char **strings;		/* string[]: id -> char (built-in) */
-	char *acur;		/* memory space cursor */
+	const Image *img;		/* source data */
+	const unsigned char *bcur;	/* binary encoded data cursor */
+	const char **strings;		/* string[]: id -> char (built-in) */
+	char *acur;			/* memory space cursor */
 };
 
 /* bump-allocated arena & helpers */
@@ -41,7 +41,7 @@ static size_t readint(struct Loader *ld) {
 }
 
 static char *readstr(struct Loader *ld) {
-	return ld->strings[readint(ld)];
+	return (char *) ld->strings[readint(ld)];
 }
 
 static Tree *decodetree(struct Loader *ld) {
@@ -108,7 +108,7 @@ static List *decodelist(struct Loader *ld) {
 
 /* loadinitial -- unpack an Image into an arena and perform its definitions */
 
-extern void loadinitial(Image *img) {
+extern void loadinitial(const Image *img) {
 	size_t i, asize;
 	struct Loader ld;
 
@@ -126,7 +126,7 @@ extern void loadinitial(Image *img) {
 	/* load up auxiliary string reference array */
 	ld.strings = img->nstrings == 0 ? NULL : ealloc(img->nstrings * sizeof(char *));
 	if (img->nstrings > 0) {
-		char *p = img->strings;
+		const char *p = img->strings;
 		for (i = 0; i < img->nstrings; i++) {
 			ld.strings[i] = p;
 			p += strlen(p) + 1;

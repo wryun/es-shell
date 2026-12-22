@@ -31,8 +31,8 @@ enum {
 
 typedef struct Image Image;
 struct Image {
-	char *strings;			/* array of NUL-terminated strings */
-	unsigned char *bin;		/* binary AST+binding+def data */
+	const char *strings;		/* array of NUL-terminated strings */
+	const unsigned char *bin;	/* binary AST+binding+def data */
 	size_t nstrings, binlen;	/* number of strings, byte len of bin */
 
 	/* these fields are counts of each structure used to determine the size
@@ -40,4 +40,4 @@ struct Image {
 	size_t ndefs, nbindings, ntree1, ntree2, nclosure, nterm, nlist;
 };
 
-extern void loadinitial(Image *img);
+extern void loadinitial(const Image *img);
