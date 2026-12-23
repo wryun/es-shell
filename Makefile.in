@@ -48,10 +48,10 @@ CFLAGS	= @STRICT_CFLAGS@ -I. -I$(srcdir) -W -Wall @READLINE_CFLAGS@ @CFLAGS@ $(A
 LDFLAGS	= @LDFLAGS@ $(ADDLDFLAGS)
 LIBS	= @READLINE_LIBS@ @LIBS@ $(ADDLIBS)
 
-HFILES	= config.h es.h gc.h input.h prim.h print.h sigmsgs.h \
+HFILES	= config.h dump.h es.h gc.h input.h prim.h print.h sigmsgs.h \
 	  stdenv.h syntax.h term.h token.h var.h
 CFILES	= access.c closure.c conv.c dict.c eval.c except.c fd.c gc.c glob.c \
-	  glom.c input.c heredoc.c list.c main.c match.c open.c opt.c \
+	  glom.c input.c heredoc.c list.c load.c main.c match.c open.c opt.c \
 	  prim-ctl.c prim-etc.c prim-io.c prim-sys.c prim.c print.c proc.c \
 	  readline.c sigmsgs.c signal.c split.c status.c str.c syntax.c term.c \
 	  token.c tree.c util.c var.c vec.c version.c y.tab.c dump.c
@@ -65,14 +65,14 @@ GEN	= esdump y.tab.h y.output sigmsgs.c initial.c version.h
 
 SIGFILES = @SIGFILES@
 
-es	: $(OFILES) initial.o
-	$(CC) -o es $(LDFLAGS) $(OFILES) initial.o $(LIBS)
+es	: $(OFILES) load.o initial.o
+	$(CC) -o es $(LDFLAGS) $(OFILES) load.o initial.o $(LIBS)
 
 esdump	: $(OFILES) dump.o
 	$(CC) -o esdump $(LDFLAGS) $(OFILES) dump.o $(LIBS)
 
 clean	:
-	rm -f es $(OFILES) $(GEN) dump.o initial.o
+	rm -f es $(OFILES) $(GEN) dump.o load.o initial.o
 
 distclean: clean testclean
 	rm -f config.cache config.log config.h Makefile cscope.out tags TAGS core cs.out config.status ltmain.sh
@@ -126,6 +126,7 @@ access.o : access.c es.h config.h stdenv.h prim.h
 closure.o : closure.c es.h config.h stdenv.h gc.h
 conv.o : conv.c es.h config.h stdenv.h print.h
 dict.o : dict.c es.h config.h stdenv.h gc.h
+dump.o : dump.c es.h config.h stdenv.h gc.h dump.h var.h term.h
 eval.o : eval.c es.h config.h stdenv.h
 except.o : except.c es.h config.h stdenv.h print.h
 fd.o : fd.c es.h config.h stdenv.h
@@ -134,7 +135,9 @@ glob.o : glob.c es.h config.h stdenv.h gc.h
 glom.o : glom.c es.h config.h stdenv.h gc.h
 input.o : input.c es.h config.h stdenv.h input.h token.h
 heredoc.o : heredoc.c es.h config.h stdenv.h gc.h input.h syntax.h token.h
+initial.o : initial.c es.h config.h stdenv.h dump.h
 list.o : list.c es.h config.h stdenv.h gc.h
+load.o : load.c es.h config.h stdenv.h dump.h term.h
 main.o : main.c es.h config.h stdenv.h
 match.o : match.c es.h config.h stdenv.h
 open.o : open.c es.h config.h stdenv.h
