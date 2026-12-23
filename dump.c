@@ -378,7 +378,7 @@ static void dumpbinbuffer(void) {
 			cp = cp->next;
 		}
 		print("%s", col == 0 ? "\t" : " ");
-		print("0x%ux,", (unsigned char) buf->str[i]);
+		print("0x%02ux,", (unsigned char) buf->str[i]);
 		col++;
 		if (col == 12 || i == buf->current - 1) {
 			print("\n");
