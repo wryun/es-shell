@@ -24,9 +24,10 @@
 enum {DUMP_TERM_STR, DUMP_TERM_CLO};
 
 enum {
-	DUMP_TREE_NULL	= 0x00,
-	DUMP_TREE_BASE	= 0x01,
-	/* DUMP_TREE_LIST_BASE	= 0x40 */	/* TODO */
+	DUMP_TREE_NULL		= 0x00,
+	DUMP_TREE_BASE		= 0x01,
+	DUMP_TREE_LIST_BASE	= 0x40,
+	DUMP_TREE_LIST_MAX	= 31
 };
 
 typedef struct Image Image;

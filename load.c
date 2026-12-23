@@ -52,6 +52,22 @@ static Tree *decodetree(struct Loader *ld) {
 	if (op == DUMP_TREE_NULL)
 		return NULL;
 
+	/* decode specially-encoded nList tree */
+	if (op > DUMP_TREE_LIST_BASE
+			&& op <= DUMP_TREE_LIST_BASE + DUMP_TREE_LIST_MAX) {
+		size_t i, len = op - DUMP_TREE_LIST_BASE;
+		Tree *head = NULL, **tailp = &head;
+		for (i = 0; i < len; i++) {
+			Tree *t = bumpalloc(ld, offsetof(Tree, u[2]));
+			t->kind   = nList;
+			t->u[0].p = decodetree(ld);
+			t->u[1].p = NULL;
+			*tailp = t;
+			tailp = &t->u[1].p;
+		}
+		return head;
+	}
+
 	switch ((kind = (NodeKind) (op - DUMP_TREE_BASE))) {
 	case nWord: case nQword: case nPrim:
 		node = bumpalloc(ld, offsetof(Tree, u[1]));

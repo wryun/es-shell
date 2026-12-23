@@ -146,6 +146,23 @@ static void encodetree(Tree *tree) {
 		return;
 	}
 
+	/* specially encode nList trees of length <= DUMP_TREE_LIST_MAX */
+	if (tree->kind == nList) {
+		Tree *tp = tree;
+		size_t len = 0;
+		while (tp != NULL && tp->kind == nList) {
+			len++;
+			tp = tp->u[1].p;
+		}
+		if (tp == NULL && len >= 1 && len <= DUMP_TREE_LIST_MAX) {
+			encodebyte(DUMP_TREE_LIST_BASE + len);
+			ntree2 += len;
+			for (tp = tree; tp != NULL; tp = tp->u[1].p)
+				encodetree(tp->u[0].p);
+			return;
+		}
+	}
+
 	encodebyte(DUMP_TREE_BASE + tree->kind);
 	switch (tree->kind) {
 	case nWord: case nQword: case nPrim:
