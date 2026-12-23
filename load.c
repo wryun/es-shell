@@ -174,6 +174,8 @@ extern void loadinitial(const Image *img) {
 		ld.bindings[i].name = readstr(&ld);
 		ld.bindings[i].next = readbinding(&ld);
 		ld.bindings[i].defn = decodelist(&ld);
+		/* weird hack which enables mutable top-level `let` */
+		globalroot(&ld.bindings[i].defn);
 	}
 
 	/* load up and apply definitions */
