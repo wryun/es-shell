@@ -9,22 +9,25 @@
 #define ALIGN(n)	(((n) + sizeof (void *) - 1) &~ (sizeof (void *) - 1))
 
 struct Loader {
-	const Image *img;		/* source data */
-	const unsigned char *bcur;	/* binary encoded data cursor */
-	const char **strings;		/* string[]: id -> char (built-in) */
-	char *acur;			/* memory space cursor */
+	const Image *img;			/* source data */
+	const unsigned char *bcur, *bend;	/* binary encoded data cursor & end */
+	const char **strings;			/* string[]: id -> char (built-in) */
+	char *acur, *aend;			/* memory space cursor & end */
 };
 
 /* bump-allocated arena & helpers */
 static void *bumpalloc(struct Loader *ld, size_t n) {
+	size_t aligned = ALIGN(n);
 	void *p = ld->acur;
-	ld->acur += ALIGN(n);
+	assert(ld->acur + aligned <= ld->aend);
+	ld->acur += aligned;
 	return p;
 }
 
 /* readers + decoders */
 
 static unsigned int readbyte(struct Loader *ld) {
+	assert(ld->bcur < ld->bend);
 	return *ld->bcur++;
 }
 
@@ -41,7 +44,9 @@ static size_t readint(struct Loader *ld) {
 }
 
 static char *readstr(struct Loader *ld) {
-	return (char *) ld->strings[readint(ld)];
+	size_t pos = readint(ld);
+	assert(pos < ld->img->nstrings);
+	return (char *) ld->strings[pos];
 }
 
 static Tree *decodetree(struct Loader *ld) {
@@ -130,6 +135,7 @@ extern void loadinitial(const Image *img) {
 
 	ld.img = img;
 	ld.bcur = img->bin;
+	ld.bend = img->bin + img->binlen;
 
 	asize = img->ntree1 * ALIGN(offsetof(Tree, u[1]))
 		     + img->ntree2 * ALIGN(offsetof(Tree, u[2]))
@@ -138,6 +144,7 @@ extern void loadinitial(const Image *img) {
 		     + img->nlist * ALIGN(sizeof(List));
 
 	ld.acur = ealloc(asize);
+	ld.aend = ld.acur + asize;
 
 	/* load up auxiliary string reference array */
 	ld.strings = img->nstrings == 0 ? NULL : ealloc(img->nstrings * sizeof(char *));
@@ -155,6 +162,10 @@ extern void loadinitial(const Image *img) {
 		List *val = decodelist(&ld);
 		vardef(name, NULL, val);
 	}
+
+	/* make sure we got all our counts right */
+	assert(ld.acur == ld.aend);
+	assert(ld.bcur == ld.bend);
 
 	if (ld.strings != NULL)
 		efree(ld.strings);
