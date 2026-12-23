@@ -154,6 +154,9 @@ extern void loadinitial(const Image *img) {
 		     + img->nterm * ALIGN(sizeof(Term))
 		     + img->nlist * ALIGN(sizeof(List));
 
+	if (asize == 0)
+		return;
+
 	ld.acur = ealloc(asize);
 	ld.aend = ld.acur + asize;
 

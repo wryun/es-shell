@@ -145,6 +145,9 @@ static void mkauxstructures(void) {
 		if (s->count > maxcount)
 			maxcount = s->count;
 	}
+	if (nstrings == 0)
+		return;
+
 	strings = ealloc(nstrings * sizeof(char *));
 	/* add strings to strings in descending order of count, so that the most
 	 * commonly-used strings are represented most efficiently as LEB128 ints
