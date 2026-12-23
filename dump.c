@@ -27,10 +27,10 @@
 static char **strings;	/* array of strings */
 static Buffer *buf;	/* buffer containing binary-encoded assignments */
 
-/* various counters. the first two are required for accurate decoding, while the
- * remainder are used to size the memory space for the decoded data */
-static size_t nstrings, ndefs;
-static size_t nbindings, ntree1, ntree2, nclosure, nterm, nlist;
+/* various counters. the first three are required for accurate decoding, while
+ * the remainder are just used to size the memory space for the decoded data */
+static size_t nstrings, ndefs, nbindings;
+static size_t ntree1, ntree2, nclosure, nterm, nlist;
 
 
 /*
@@ -43,21 +43,50 @@ struct RefSet {
 	size_t count;
 	RefSet *next;
 };
-RefSet *set = NULL;
+RefSet *strset = NULL;
 
 static void addstring(char *str) {
 	RefSet *s;
-	for (s = set; s != NULL; s = s->next) {
+	for (s = strset; s != NULL; s = s->next) {
 		if (streq(s->str, str)) {
 			s->count++;
 			return;
 		}
 	}
-	s = set;
-	set = ealloc(sizeof(RefSet));
-	set->str = str;
-	set->count = 1;
-	set->next = s;
+	nstrings++;
+
+	s = strset;
+	strset = ealloc(sizeof(RefSet));
+	strset->str = str;
+	strset->count = 1;
+	strset->next = s;
+}
+
+typedef struct BindingSet BindingSet;
+struct BindingSet {
+	Binding *binding;
+	BindingSet *next;
+};
+BindingSet *bindingset = NULL;
+
+/* return one-based binding index, or 0 if not found */
+static size_t findbinding(Binding *b) {
+	BindingSet *bp;
+	size_t i = 0;
+	for (bp = bindingset; bp != NULL; bp = bp->next) {
+		i++;
+		if (bp->binding == b)
+			return i;
+	}
+	return 0;
+}
+
+static void addbinding(Binding *b) {
+	BindingSet *bp = bindingset;
+	nbindings++;
+	bindingset = ealloc(sizeof(BindingSet));
+	bindingset->binding = b;
+	bindingset->next = bp;
 }
 
 static void scantree(Tree *t) {
@@ -76,6 +105,17 @@ static void scantree(Tree *t) {
 	}
 }
 
+static void scanlist(List *list);
+
+static void scanbinding(Binding *b) {
+	if (b == NULL || findbinding(b) > 0)
+		return;
+	addbinding(b);
+	addstring(b->name);
+	scanbinding(b->next);
+	scanlist(b->defn);
+}
+
 static void scanlist(List *list) {
 	for (; list != NULL; list = list->next) {
 		Term *t = list->term;
@@ -83,23 +123,25 @@ static void scanlist(List *list) {
 			addstring(t->str);
 		} else {
 			if (t->closure->binding != NULL)
-				panic("scanlist: top-level lexical bindings not supported"); /* TODO */
+				scanbinding(t->closure->binding);
 			scantree(t->closure->tree);
 		}
 	}
 }
 
-static void findstrings(void UNUSED *ignore, char *key, void *value) {
+static void scandefs(void UNUSED *ignore, char *key, void *value) {
 	addstring(key);
 	scanlist(((Var *)value)->defn);
 }
 
-static void mkstrings(void) {
+static void mkauxstructures(void) {
 	RefSet *s;
 	size_t maxcount = 0, stri = 0;
-	dictforall(vars, findstrings, NULL);
-	for (s = set; s != NULL; s = s->next) {
-		nstrings++;
+
+	/* scandefs builds BindingSet for us */
+	dictforall(vars, scandefs, NULL);
+
+	for (s = strset; s != NULL; s = s->next) {
 		if (s->count > maxcount)
 			maxcount = s->count;
 	}
@@ -108,7 +150,7 @@ static void mkstrings(void) {
 	 * commonly-used strings are represented most efficiently as LEB128 ints
 	 * yes, this is O(n^2). it does not matter */
 	for (; maxcount > 0; maxcount--)
-		for (s = set; s != NULL; s = s->next)
+		for (s = strset; s != NULL; s = s->next)
 			if (s->count == maxcount)
 				strings[stri++] = s->str;
 }
@@ -202,9 +244,13 @@ static void encodelist(List *list) {
 			encodebyte(DUMP_TERM_STR);
 			encodestr(t->str);
 		} else {
-			assert(t->closure->binding == NULL);	/* TODO */
 			nclosure++;
-			encodebyte(DUMP_TERM_CLO);
+			if (t->closure->binding != NULL) {
+				encodebyte(DUMP_TERM_BINDING_CLO);
+				encodeint(findbinding(t->closure->binding));
+			} else {
+				encodebyte(DUMP_TERM_CLO);
+			}
 			encodetree(t->closure->tree);
 		}
 	}
@@ -233,6 +279,13 @@ static void addcomment(char *str) {
 	cp->next = NULL;
 }
 
+static void encodebinding(Binding *b) {
+	addcomment(b->name);
+	encodestr(b->name);
+	encodeint(findbinding(b->next));
+	encodelist(b->defn);
+}
+
 static void encodedef(char *key, Var *var) {
 	ndefs++;
 	addcomment(key);
@@ -256,7 +309,12 @@ static void encodevariables(void UNUSED *ignore, char *key, void *value) {
 }
 
 static void mkbinbuffer(void) {
+	BindingSet *bp;
 	buf = openbuffer(4096);
+
+	for (bp = bindingset; bp != NULL; bp = bp->next)
+		encodebinding(bp->binding);
+
 	dictforall(vars, encodefunctions, NULL);
 	dictforall(vars, encodesettors, NULL);
 	dictforall(vars, encodevariables, NULL);
@@ -333,7 +391,7 @@ static void dumpbinbuffer(void) {
  */
 
 static void printheader(List *title) {
-	print("/* %L */\n\n#include \"es.h\"\n#include \"dump.h\"\n\n", title, " ");
+	print("/* %L */\n\n#include \"es.h\"\n\n#include \"dump.h\"\n\n", title, " ");
 }
 
 extern void runinitial(void) {
@@ -341,7 +399,7 @@ extern void runinitial(void) {
 
 	gcdisable();
 
-	mkstrings();
+	mkauxstructures();
 	mkbinbuffer();
 
 	printheader(title);
@@ -353,8 +411,8 @@ extern void runinitial(void) {
 	print("\tinitial_bin,\n");
 	print("\t%uld,\t/* nstrings */\n", (unsigned long) nstrings);
 	print("\t%uld,\t/* binlen */\n", (unsigned long) buf->current);
-	print("\t%uld,\t/* ndefs */\n", (unsigned long) ndefs);
 	print("\t%uld,\t/* nbindings */\n", (unsigned long) nbindings);
+	print("\t%uld,\t/* ndefs */\n", (unsigned long) ndefs);
 	print("\t%uld,\t/* ntree1 */\n", (unsigned long) ntree1);
 	print("\t%uld,\t/* ntree2 */\n", (unsigned long) ntree2);
 	print("\t%uld,\t/* nclosure */\n", (unsigned long) nclosure);

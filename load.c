@@ -12,6 +12,7 @@ struct Loader {
 	const Image *img;			/* source data */
 	const unsigned char *bcur, *bend;	/* binary encoded data cursor & end */
 	const char **strings;			/* string[]: id -> char (built-in) */
+	Binding *bindings;			/* first binding in memory space */
 	char *acur, *aend;			/* memory space cursor & end */
 };
 
@@ -47,6 +48,15 @@ static char *readstr(struct Loader *ld) {
 	size_t pos = readint(ld);
 	assert(pos < ld->img->nstrings);
 	return (char *) ld->strings[pos];
+}
+
+static Binding *readbinding(struct Loader *ld) {
+	size_t pos = readint(ld);
+	if (pos == 0)
+		return NULL;
+	pos--;
+	assert(pos < ld->img->nbindings);
+	return &ld->bindings[pos];
 }
 
 static Tree *decodetree(struct Loader *ld) {
@@ -101,10 +111,10 @@ static Term *decodeterm(struct Loader *ld) {
 		term->str = readstr(ld);
 		term->closure = NULL;
 		break;
-	case DUMP_TERM_CLO:
+	case DUMP_TERM_BINDING_CLO: case DUMP_TERM_CLO:
 		term->str = NULL;
 		term->closure = bumpalloc(ld, sizeof(Closure));
-		term->closure->binding = NULL;
+		term->closure->binding = tag == DUMP_TERM_CLO ? NULL : readbinding(ld);
 		term->closure->tree = decodetree(ld);
 		break;
 	default:
@@ -139,6 +149,7 @@ extern void loadinitial(const Image *img) {
 
 	asize = img->ntree1 * ALIGN(offsetof(Tree, u[1]))
 		     + img->ntree2 * ALIGN(offsetof(Tree, u[2]))
+		     + img->nbindings * ALIGN(sizeof(Binding))
 		     + img->nclosure * ALIGN(sizeof(Closure))
 		     + img->nterm * ALIGN(sizeof(Term))
 		     + img->nlist * ALIGN(sizeof(List));
@@ -154,6 +165,15 @@ extern void loadinitial(const Image *img) {
 			ld.strings[i] = p;
 			p += strlen(p) + 1;
 		}
+	}
+
+	/* load up bindings */
+	ld.bindings = img->nbindings == 0 ? NULL
+		    : bumpalloc(&ld, img->nbindings * sizeof(Binding));
+	for (i = 0; i < img->nbindings; i++) {
+		ld.bindings[i].name = readstr(&ld);
+		ld.bindings[i].next = readbinding(&ld);
+		ld.bindings[i].defn = decodelist(&ld);
 	}
 
 	/* load up and apply definitions */
