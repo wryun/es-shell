@@ -37,16 +37,16 @@ static size_t ntree1, ntree2, nclosure, nterm, nlist;
  * functions to build the intermediate data structures from C vars
  */
 
-typedef struct RefSet RefSet;
-struct RefSet {
+typedef struct StrSet StrSet;
+struct StrSet {
 	char *str;
 	size_t count;
-	RefSet *next;
+	StrSet *next;
 };
-RefSet *strset = NULL;
+StrSet *strset = NULL;
 
 static void addstring(char *str) {
-	RefSet *s;
+	StrSet *s;
 	for (s = strset; s != NULL; s = s->next) {
 		if (streq(s->str, str)) {
 			s->count++;
@@ -56,7 +56,7 @@ static void addstring(char *str) {
 	nstrings++;
 
 	s = strset;
-	strset = ealloc(sizeof(RefSet));
+	strset = ealloc(sizeof(StrSet));
 	strset->str = str;
 	strset->count = 1;
 	strset->next = s;
@@ -135,7 +135,7 @@ static void scandefs(void UNUSED *ignore, char *key, void *value) {
 }
 
 static void mkauxstructures(void) {
-	RefSet *s;
+	StrSet *s;
 	size_t maxcount = 0, stri = 0;
 
 	/* scandefs builds BindingSet for us */

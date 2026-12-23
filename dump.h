@@ -23,6 +23,10 @@
  *    [DUMP_TREE_BASE + nKind, Tree] for tree1s, or
  *    [DUMP_TREE_BASE + nKind, Tree, Tree] for tree2s.
  *
+ * There is a special, more-efficient encoding for Trees of kind nList with
+ * length <= 31:
+ *    [DUMP_TREE_LIST_BASE + len, Tree, Tree, ...]
+ *
  * The top-level `bin' is in two sections:
  *  1. sequence of Bindings of the form
  *     [str, Binding, List] for the name, next, and defn of the Binding,
