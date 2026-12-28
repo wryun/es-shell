@@ -173,6 +173,7 @@ extern unsigned long evaldepth, maxevaldepth;
 
 extern List *glom(Tree *tree, Binding *binding, Boolean globit);
 extern List *glom2(Tree *tree, Binding *binding, StrList **quotep);
+extern List *glominert(Tree *tree, Dict **refdictp);
 
 
 /* glob.c */

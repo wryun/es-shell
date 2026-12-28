@@ -19,8 +19,8 @@ test 'valid %closure syntax' {
 		{result \e^';'}
 		{result 'a^()'}
 		{result '()^b^c'}
-		{result {}}
-		{result @ {}}
+		{result '%closure(){}'}
+		{result '%closure()@ *{}'}
 	)) {
 		local (a = <=$test)
 		let (name = <={~~ <={%var a} 'a = '*})
@@ -45,13 +45,15 @@ test 'bad %closure syntax' {
 		'$a=a'
 		'x=a^$b'
 		'{}={}'
-		'{a}^{b}'
 		'$&a = 1'
+		'a={}'
+		'a=@ {}'
+		'fn foo {}'
 	)) {
 		let ((status output) = <={$&backquote \n {
 			$es -c 'catch @ e {echo caught $e} {''%closure('^$assignment^'){echo {ok}}''}'
 		}}) {
-			assert {~ $output 'caught error $&parse'*} $assignment output
+			assert {~ $output 'caught error es:glom'*} $assignment output
 			assert {~ $status 0} $assignment result
 		}
 	}
@@ -84,8 +86,12 @@ test '%closure words' {
 	let (r = <=%closure(b = inner) {result $a $b}) {
 		assert {~ $r(1) inner && ~ $r(2) ()} '%closure ignores lexical context'
 	}
+	let (r = <=%closure(a = (x y)^z){result $a}) {
+		assert {~ $r(1) xz && ~ $r(2) yz && ~ $r(3) ()} 'concatenation in %closures work'
+	}
 }
 
+# make sure closures are quoted only when we want them to be
 test '%closure quoting' {
 	let (p = $&echo) assert {~ {$p} '%closure(p=$&echo){$p}'} 'primitive is unquoted'
 

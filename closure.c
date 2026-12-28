@@ -31,27 +31,6 @@ static size_t ClosureScan(void *p) {
 	return sizeof (Closure);
 }
 
-static char *doconcat(Tree *word0) {
-	if (word0 == NULL)
-		return NULL;
-	switch (word0->kind) {
-	case nWord: case nQword:
-		return word0->u[0].s;
-	case nConcat: {
-		char *result = NULL;
-		Ref(Tree *, word, word0);
-		Ref(char *, l, doconcat(word->u[0].p));
-		Ref(char *, r, doconcat(word->u[1].p));
-		if (l != NULL && r != NULL)
-			result = str("%s%s", l, r);
-		RefEnd3(r, l, word);
-		return result;
-	}
-	default:
-		fail("$&parse", "bad definition in %%closure: %T", word0);
-	}
-}
-
 static char *getrefid(Tree *defn) {
 	if (defn == NULL || defn->kind != nList)
 		return NULL;
@@ -74,63 +53,32 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 	for (; tree != NULL; tree = tree->u[1].p) {
 		assert(tree->kind == nList);
 		if (tree->u[0].p != NULL) {
-			char *name, *refid;
+			char *refid;
+			List *list;
 			Ref(Tree *, defn, tree->u[0].p);
-			Ref(List *, list, NULL);
-
 			assert(defn->kind == nAssign);
-			name = doconcat(defn->u[0].p);
-			if (name == NULL)
-				fail("$&parse", "bad variable name in %%closure: %T", defn->u[0].p);
-			bindings = mkbinding(name, NULL, bindings);
-			if ((refid = getrefid(defn->u[1].p)) != NULL) {
-				Binding *ref;
-				if ((ref = dictget(*refdictp, refid)) != NULL) {
+
+			Ref(List *, vars, glominert(defn->u[0].p, refdictp));
+			if (vars == NULL || vars->next != NULL || isclosure(vars->term))
+				fail("es:glom", "bad variable name in %%closure: %T", defn->u[0].p);
+			bindings = mkbinding(getstr(vars->term), NULL, bindings);
+			RefEnd(vars);
+
+			defn = defn->u[1].p;
+			if ((refid = getrefid(defn)) != NULL) {
+				Binding *ref = dictget(*refdictp, refid);
+				if (ref != NULL) {
 					bindings = ref;
-					RefPop2(list, defn);
+					RefPop(defn);
 					continue;
-				} else
-					*refdictp = dictput(*refdictp, refid, bindings);
+				}
+				*refdictp = dictput(*refdictp, refid, bindings);
 				defn = defn->u[1].p->u[1].p;
 			}
 
-			if (defn->u[1].p != NULL && defn->u[1].p->kind == nLambda) {
-				Term *term = mkterm(NULL, mkclosure(defn->u[1].p, NULL));
-				list = mklist(term, NULL);
-			} else {
-				for (defn = defn->u[1].p; defn != NULL; defn = defn->u[1].p) {
-					Term *term;
-					Ref(Tree *, word, defn->u[0].p);
-					assert(defn->kind == nList);
-					switch (word->kind) {
-					case nConcat: {
-						char *s = doconcat(word);
-						if (s == NULL) {
-							RefPop(word);
-							continue;
-						}
-						term = mkstr(s);
-						break;
-					}
-					case nWord: case nQword:
-						term = mkstr(word->u[0].s);
-						break;
-					case nPrim: case nLambda: case nThunk:
-						term = mkterm(NULL, mkclosure(word, NULL));
-						break;
-					case nClosure:
-						term = mkterm(NULL, extractbindingsinrefscope(word, refdictp));
-						break;
-					default:
-						fail("$&parse", "bad definition in %%closure: %T\n", defn);
-					}
-					list = mklist(term, list);
-					RefEnd(word);
-				}
-				list = reverse(list);
-			}
+			list = glominert(defn, refdictp);
 			bindings->defn = list;
-			RefEnd2(list, defn);
+			RefEnd(defn);
 		}
 	}
 
@@ -144,7 +92,7 @@ extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
 	Ref(Binding *, bindings, NULL);
 
 	assert(tree != NULL);
-	if (tree->kind == nList && tree->u[1].p == NULL)
+	while (tree != NULL && tree->kind == nList && tree->u[1].p == NULL)
 		tree = tree->u[0].p;
 
 	switch (tree->kind) {
@@ -152,13 +100,11 @@ extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
 		do {
 			bindings = extract(tree->u[0].p, bindings, refdictp);
 			tree = tree->u[1].p;
-			if (tree == NULL)
-				fail("$&parse", "null body in %%closure");
-			if (tree->kind == nList && tree->u[1].p == NULL)
+			assert(tree != NULL);
+			while (tree->kind == nList && tree->u[1].p == NULL)
 				tree = tree->u[0].p;
 		} while (tree->kind == nClosure);
-		if (tree->kind != nThunk && tree->kind != nLambda)
-			fail("$&parse", "bad body in %%closure: %T", tree);
+		assert(tree->kind == nThunk || tree->kind == nLambda);
 		break;
 	case nConcat: {
 		Tree *t = tree;
