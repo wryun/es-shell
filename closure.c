@@ -31,21 +31,6 @@ static size_t ClosureScan(void *p) {
 	return sizeof (Closure);
 }
 
-/* revtree -- destructively reverse a list stored in a tree */
-static Tree *revtree(Tree *tree) {
-	Tree *prev, *next;
-	if (tree == NULL)
-		return NULL;
-	prev = NULL;
-	do {
-		assert(tree->kind == nList);
-		next = tree->u[1].p;
-		tree->u[1].p = prev;
-		prev = tree;
-	} while ((tree = next) != NULL);
-	return prev;
-}
-
 static char *doconcat(Tree *word0) {
 	if (word0 == NULL)
 		return NULL;
@@ -113,8 +98,7 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 				Term *term = mkterm(NULL, mkclosure(defn->u[1].p, NULL));
 				list = mklist(term, NULL);
 			} else {
-				defn = revtree(defn->u[1].p);
-				for (; defn != NULL; defn = defn->u[1].p) {
+				for (defn = defn->u[1].p; defn != NULL; defn = defn->u[1].p) {
 					Term *term;
 					Ref(Tree *, word, defn->u[0].p);
 					assert(defn->kind == nList);
@@ -158,12 +142,16 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 					case nPrim: case nLambda: case nThunk:
 						term = mkterm(NULL, mkclosure(word, NULL));
 						break;
+					case nClosure:
+						term = mkterm(NULL, extractbindingsinrefscope(word, refdictp));
+						break;
 					default:
 						fail("$&parse", "bad definition in %%closure: %T\n", defn);
 					}
 					list = mklist(term, list);
 					RefEnd(word);
 				}
+				list = reverse(list);
 			}
 			bindings->defn = list;
 			RefEnd2(list, defn);
@@ -192,7 +180,7 @@ extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
 			if (tree->kind == nList && tree->u[1].p == NULL)
 				tree = tree->u[0].p;
 		} while (tree->kind == nClosure);
-		if (tree->kind != nThunk && tree->kind != nLambda && tree->kind != nList)
+		if (tree->kind != nThunk && tree->kind != nLambda)
 			fail("$&parse", "bad body in %%closure: %T", tree);
 	}
 	result = mkclosure(tree, bindings);

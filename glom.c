@@ -174,6 +174,10 @@ static List *glom1(Tree *tree, Binding *binding) {
 			list = mklist(mkterm(NULL, mkclosure(tp, bp)), NULL);
 			tp = NULL;
 			break;
+		case nClosure:
+			list = mklist(mkterm(NULL, extractbindings(tp)), NULL);
+			tp = NULL;
+			break;
 		case nPrim:
 			list = mklist(mkterm(NULL, mkclosure(tp, NULL)), NULL);
 			tp = NULL;

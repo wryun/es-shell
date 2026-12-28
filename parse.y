@@ -44,7 +44,7 @@ typedef struct Here Here;
 }
 
 %type <str>	keyword
-%type <tree>	body cmd cmdsa cmdsan comword first fn line word param assign
+%type <tree>	body cmd cmdsa cmdsan closure comword first fn line word param assign
 		args binding bindings params nlwords words simple redir sword
 		cases case
 %type <kind>	binder
@@ -127,8 +127,7 @@ word	: sword				{ $$ = $1; }
 
 comword	: param				{ $$ = $1; }
 	| '(' nlwords ')'		{ $$ = $2; }
-	| '{' body '}'			{ $$ = thunkify($2); }
-	| '@' params '{' body '}'	{ $$ = mklambda($2, $4); }
+	| closure			{ $$ = $1; }
 	| '$' sword			{ $$ = mk(nVar, $2); }
 	| '$' sword SUB words ')'	{ $$ = mk(nVarsub, $2, $4); }
 	| CALL sword			{ $$ = mk(nCall, $2); }
@@ -139,6 +138,10 @@ comword	: param				{ $$ = $1; }
 	| BFLAT sword			{ $$ = flatten(backquote(mk(nVar, mk(nWord, "ifs")), $2), " "); }
 	| BACKBACK word	sword		{ $$ = backquote($2, $3); }
 	| BBFLAT word sword		{ $$ = flatten(backquote($2, $3), " "); }
+
+closure	: '{' body '}'					{ $$ = thunkify($2); }
+	| '@' params '{' body '}'			{ $$ = mklambda($2, $4); }
+	| CLOSURE nl '(' bindings ')' nl closure	{ $$ = mk(nClosure, $4, $7); }
 
 param	: WORD				{ $$ = mk(nWord, $1); }
 	| QWORD				{ $$ = mk(nQword, $1); }
@@ -162,7 +165,6 @@ caret 	:	%prec '^'
 binder	: LOCAL		{ $$ = nLocal; }
 	| LET		{ $$ = nLet; }
 	| FOR		{ $$ = nFor; }
-	| CLOSURE	{ $$ = nClosure; }
 
 keyword	: '!'		{ $$ = "!"; }
 	| '~'		{ $$ = "~"; }
@@ -172,6 +174,5 @@ keyword	: '!'		{ $$ = "!"; }
 	| LET		{ $$ = "let"; }
 	| FOR		{ $$ = "for"; }
 	| FN		{ $$ = "fn"; }
-	| CLOSURE	{ $$ = "%closure"; }
 	| MATCH		{ $$ = "match"; }
 
