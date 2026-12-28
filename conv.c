@@ -354,7 +354,7 @@ static Boolean Sconv(Format *f) {
 	extern const char nw[];
 
 	s = va_arg(f->args, const unsigned char *);
-	if (f->flags & FMT_altform || *s == '\0' || *s == '~')
+	if (f->flags & FMT_altform || *s == '\0' || *s == '~' || streq((const char *)s, "%closure"))
 		goto quoteit;
 	for (t = s; (c = *t) != '\0'; t++)
 		if (nw[c] || c == '@' || c == '*' || c == '?' || c == '[' || iscntrl(c))

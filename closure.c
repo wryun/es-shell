@@ -171,7 +171,8 @@ extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
 	if (tree->kind == nList && tree->u[1].p == NULL)
 		tree = tree->u[0].p;
 
-	if (tree->kind == nClosure) {
+	switch (tree->kind) {
+	case nClosure:
 		do {
 			bindings = extract(tree->u[0].p, bindings, refdictp);
 			tree = tree->u[1].p;
@@ -182,6 +183,19 @@ extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
 		} while (tree->kind == nClosure);
 		if (tree->kind != nThunk && tree->kind != nLambda)
 			fail("$&parse", "bad body in %%closure: %T", tree);
+		break;
+	case nConcat: {
+		Tree *t = tree;
+		while (t != NULL && t->kind == nConcat)
+			t = t->u[0].p;
+		if (t == NULL || t->kind != nPrim)
+			fail("$&parse", "bad closure: %T", tree);
+		break;
+	}
+	case nThunk: case nLambda: case nPrim: case nList:
+		break;
+	default:
+		fail("$&parse", "bad closure: %T", tree);
 	}
 	result = mkclosure(tree, bindings);
 	RefEnd2(bindings, tree);

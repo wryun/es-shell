@@ -30,7 +30,12 @@ test 'regressions' {
 	}
 
 	# https://github.com/wryun/es-shell/issues/57
-	assert {~ `` \n {let (n = '%closure (x = y) echo $x') {$n}} y}
+	let (exception = ()) {
+		catch @ e {exception = $e} {
+			'%closure (x = y) echo $x'
+		}
+		assert {~ $exception(1) error && ~ $exception(2) '$&parse'}
+	}
 
 	# https://github.com/wryun/es-shell/issues/63
 	assert {~ `` \n {() echo success} success}

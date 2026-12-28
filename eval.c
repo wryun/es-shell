@@ -238,7 +238,8 @@ top:
 	switch (tree->kind) {
 
 	    case nConcat: case nList: case nQword: case nVar: case nVarsub:
-	    case nWord: case nThunk: case nLambda: case nCall: case nPrim: {
+	    case nWord: case nThunk: case nLambda: case nClosure: case nCall:
+	    case nPrim: {
 		List *list;
 		Ref(Binding *, bp, binding);
 		list = glom(tree, binding, TRUE);
@@ -250,7 +251,7 @@ top:
 	    case nAssign:
 		return assign(tree->u[0].p, tree->u[1].p, binding);
 
-	    case nLet: case nClosure:
+	    case nLet:
 		Ref(Tree *, body, tree->u[1].p);
 		binding = letbindings(tree->u[0].p, binding, binding, flags);
 		tree = body;
