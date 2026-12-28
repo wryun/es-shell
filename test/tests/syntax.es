@@ -114,11 +114,23 @@ test 'complex variables' {
 
 # TODO: move this test to a better place and work out `var` itself harder
 test 'var output' {
-	local (x = hello)		assert {~ `` \n {var x} 'x = hello'}
-	local (x = a 'b c' d)		assert {~ `` \n {var x} 'x = a ''b c'' d'}
-	local (x = '*' '[a-z]')		assert {~ `` \n {var x} 'x = ''*'' ''[a-z]'''}
-	local (x = '~root' 'a~b')	assert {~ `` \n {var x} 'x = ''~root'' a~b'}
-	local (x = '%closure')		assert {~ `` \n {var x} 'x = ''%closure'''}
+	let ((cmd output) = (
+		{result hello}		'hello'
+		{result a 'b c' d}	'a ''b c'' d'
+		{result '*' '[a-z]'}	'''*'' ''[a-z]'''
+		{result '~root' 'a~b'}	'''~root'' a~b'
+		{result '%closure'}	'''%closure'''
+		{result $&echo}		'$&echo'
+		{result '$&echo'}	'''$&echo'''
+		{result {} @ {}}	'''{}'' ''@ *{}'''
+
+		{result %closure(a=1) {echo $a}}	'%closure(a=1){echo $a}'
+		{result %closure(a=1) @ b{echo $a $b}}	'%closure(a=1)@ b{echo $a $b}'
+		{result '%closure(a=1){echo $a}'}	'''%closure(a=1){echo $a}'''
+	)) {
+		local (x = <=$cmd)
+		assert {~ `` \n {var x} 'x = '^$output}
+	}
 }
 
 test 'precedence' {

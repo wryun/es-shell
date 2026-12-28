@@ -112,31 +112,7 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 						term = mkstr(s);
 						break;
 					}
-					case nQword:
-						/* eagerly parse sub-closures so they
-						 * have access to the enclosing $&ref scope.
-						 * boy, do I dislike %closure syntax! */
-						if (isclosurestr(word->u[0].s)) {
-							Closure *c;
-							Ref(Closure *volatile, sub, NULL);
-							ExceptionHandler
-								Ref(Tree *, np, parsestring(word->u[0].s));
-								if (np != NULL)
-									sub = extractbindingsinrefscope(np, refdictp);
-								RefEnd(np);
-							CatchException (e)
-								if (!termeq(e->term, "error"))
-									throw(e);
-							EndExceptionHandler
-							c = sub;
-							RefEnd(sub);
-							if (c != NULL) {
-								term = mkterm(NULL, c);
-								break;
-							}
-						}
-						FALLTHROUGH;
-					case nWord:
+					case nWord: case nQword:
 						term = mkstr(word->u[0].s);
 						break;
 					case nPrim: case nLambda: case nThunk:

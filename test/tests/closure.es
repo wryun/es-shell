@@ -86,6 +86,31 @@ test '%closure words' {
 	}
 }
 
+test '%closure quoting' {
+	let (p = $&echo) assert {~ {$p} '%closure(p=$&echo){$p}'} 'primitive is unquoted'
+
+	local (f = {result $z}; g = @ {result $z}) {
+		let (x = $f)
+		assert {~ {} '%closure(x=''{result $z}''){}'} 'thunk closure is quoted'
+		let (x = $g)
+		assert {~ {} '%closure(x=''@ *{result $z}''){}'} 'lambda closure is quoted'
+		let (str-f = `` \n {var f}) {
+			let (z = captured) {
+				f = ()
+				eval $str-f
+				assert {~ <=$f ()} 'no accidental capture in quoted closure'
+			}
+		}
+	}
+
+	let (a = z) let (c = {}) let (d = {}) {
+		assert {~ $d '%closure(a=$&ref '*' z;c=%closure(a=$&ref '*'){}){}'}
+	}
+	let (b = '%closure(a=z){}') let (d = {}) {
+		assert {~ $d '%closure(b=''%closure(a=z){}''){}'}
+	}
+}
+
 # Things which almost look like closures but aren't, which should not be mangled
 test 'almost-%closures' {
 	for (env-str = (

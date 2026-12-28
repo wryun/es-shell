@@ -8,13 +8,16 @@
 static Boolean Lconv(Format *f) {
 	List *lp, *next;
 	char *sep;
-	const char *fmt = (f->flags & FMT_altform) ? "%S%s" : "%s%s";
+	Boolean altform = (f->flags & FMT_altform) != 0;
 
 	lp = va_arg(f->args, List *);
 	sep = va_arg(f->args, char *);
 	for (; lp != NULL; lp = next) {
 		next = lp->next;
-		fmtprint(f, fmt, getstr(lp->term), next == NULL ? "" : sep);
+		if (altform && isclosure(lp->term))
+			fmtprint(f, "%#C%s", getclosure(lp->term), next == NULL ? "" : sep);
+		else
+			fmtprint(f, altform ? "%S%s" : "%s%s", getstr(lp->term), next == NULL ? "" : sep);
 	}
 	return FALSE;
 }
@@ -316,9 +319,9 @@ static Boolean Cconv(Format *f) {
 		refid = 0;
 	}
 
-	if (altform)
-		fmtprint(f, "%S", str("%C", closure));
-	else {
+	if (altform && binding == NULL && tree->kind != nPrim) {
+		fmtprint(f, "%#S", str("%T", tree));
+	} else {
 		if (binding != NULL) {
 			fmtprint(f, "%%closure(");
 			enclose(f, binding, refset, "");
