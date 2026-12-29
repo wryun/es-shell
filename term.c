@@ -61,7 +61,7 @@ extern Closure *getclosure(Term *term, Dict **refdictp) {
 		assert(s != NULL);
 		if (
 			((*s == '{' || (*s == '@' && nw[(unsigned char)s[1]])) && s[strlen(s) - 1] == '}')
-			|| (*s == '$' && s[1] && '&')
+			|| (*s == '$' && s[1] == '&')
 			|| isclosurestr(s)
 		)
 			return parseclosure(term, refdictp);
