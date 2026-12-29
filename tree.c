@@ -39,6 +39,11 @@ static Tree *gmk(void *(*alloc)(size_t, Tag *), NodeKind t, va_list ap) {
 		n->u[0].i = va_arg(ap, int);
 		n->u[1].i = va_arg(ap, int);
 		break;
+	    case nDevfd:
+		n = alloc(offsetof(Tree, u[2]), NULL);
+		n->u[0].s = va_arg(ap, char *);
+		n->u[1].p = va_arg(ap, Tree *);
+		break;
  	}
 	n->kind = t;
 

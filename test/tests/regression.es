@@ -110,7 +110,8 @@ EOF
 	assert {$es -c 'notarealbinary; true'}
 
 	assert {~ `` \n {$es -nc '<< !EOF &' >[2=1]} *'literal word'*}
-	assert {~ `` \n {$es -nc '>{} a=b' >[2=1]} *'redirection'*}
+	assert {$es -nc '>{} a=b'}
+	assert {$es -nc '<{echo a}'}
 	assert {$es -c '~~ 0x 0?**; true'}
 
 	assert {access -c /dev/tty && !access -c /dev}

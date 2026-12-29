@@ -45,7 +45,7 @@ struct Closure {
 typedef enum {
 	nAssign, nCall, nClosure, nConcat, nFor, nLambda, nLet, nList, nLocal,
 	nMatch, nExtract, nPrim, nQword, nThunk, nVar, nVarsub, nWord,
-	nRedir, nPipe		/* only appear during construction */
+	nRedir, nPipe, nDevfd	/* only appear during construction */
 } NodeKind;
 
 struct Tree {

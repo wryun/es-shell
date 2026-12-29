@@ -58,10 +58,36 @@ test 'readfrom/writeto sugar' {
 	for ((have want) = (
 		'cmd1 >{ cmd2 }' '%writeto _devfd0 {cmd2} {cmd1 $_devfd0}'
 		'cmd1 <{ cmd2 }' '%readfrom _devfd0 {cmd2} {cmd1 $_devfd0}'
+
+		'< <{ cmd2 } cmd1'
+			'%readfrom _devfd0 {cmd2} {%open 0 <={%one $_devfd0} {cmd1}}'
+		'cmd1 > (>{ cmd2 })'
+			'%writeto _devfd0 {cmd2} {%create 1 <={%one $_devfd0} {cmd1}}'
+		'let (x = <{ cmd2 }) cmd1 $x'
+			'%readfrom _devfd0 {cmd2} {let(x=$_devfd0)cmd1 $x}'
+		'cmd1 >{ cmd2 } > /dev/null'
+			'%writeto _devfd0 {cmd2} {%create 1 <={%one /dev/null} {cmd1 $_devfd0}}'
+		'cmd1 > /dev/null >{ cmd2 }'
+			'%writeto _devfd0 {cmd2} {%create 1 <={%one /dev/null} {cmd1 $_devfd0}}'
 	)) {
 		# using a totally new es forces _devfd0 specifically
-		assert {~ `` \n {$es -c 'echo {'$have'}'} '{'$want'}'}
+		assert {~ `` \n {$es -nxc $have >[2=1]} '{'$want'}'}
 	}
+
+	# herestring from thunk should NOT parse as %readfrom
+	let (thunk-herestr = `` \n {$es -nxc 'cmd1 <<< { cmd2 }' >[2=1]})
+	assert {!~ $thunk-herestr '{%readfrom'*}
+
+	for (bad = (
+		'<>{foo}'
+		'<> @ {foo}'
+		'>> {foo}'
+		'><{foo}'
+		'<>>{foo}'
+		'<[2]{foo}'
+		'>><[3] @ {foo}'
+	))
+	assert {~ `` \n {$es -nc 'echo '^$bad >[2=1]} *'bad /dev/fd redirection'*} $bad 'is rejected'
 }
 
 test 'heredoc sugar' {
