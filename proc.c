@@ -97,7 +97,8 @@ extern int tctakepgrp(void) {
 
 extern void initpgrp(void) {
 	espgid = getpgrp();
-	ttyfd = opentty();
+	ttyfd = isatty(2) ? setminfd(dup(2)) : setminfd(opentty());
+	registerfd(&ttyfd, fd_closeonexec);
 #if JOB_PROTECT
 	if (ttyfd >= 0)
 		tcpgid0 = tcgetpgrp(ttyfd);

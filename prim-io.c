@@ -32,9 +32,9 @@ static List *redir(List *(*rop)(int *fd, List *list), List *list, int evalflags)
 		   : defer_mvfd(inparent, srcfd, destfd);
 	ExceptionHandler
 		lp = eval(lp, NULL, evalflags);
-		undefer(ticket, TRUE);
+		undefer(ticket);
 	CatchException (e)
-		undefer(ticket, TRUE);
+		undefer(ticket);
 		throw(e);
 	EndExceptionHandler
 
@@ -137,10 +137,10 @@ static int pipefork(int p[2], int *extra) {
 	if (pipe(p) == -1)
 		fail(caller, "pipe: %s", esstrerror(errno));
 
-	registerfd(&p[0], FALSE);
-	registerfd(&p[1], FALSE);
+	registerfd(&p[0], fd_keep);
+	registerfd(&p[1], fd_keep);
 	if (extra != NULL)
-		registerfd(extra, FALSE);
+		registerfd(extra, fd_keep);
 
 	ExceptionHandler
 		pid = efork(TRUE, FALSE);
@@ -192,20 +192,19 @@ PRIM(here) {
 	}
 
 	close(p[1]);
+	/* ignore eval_inchild so that undefer() always closes p[0] */
 	ticket = defer_mvfd(TRUE, p[0], fd);
 
 	ExceptionHandler
 		lp = eval(cmd, NULL, evalflags);
 	CatchException (e)
-		undefer(ticket, TRUE);
-		close(p[0]);
+		undefer(ticket);
 		if (pid > 0)
 			ewaitfor(pid);
 		throw(e);
 	EndExceptionHandler
 
-	undefer(ticket, TRUE);
-	close(p[0]);
+	undefer(ticket);
 	if (pid > 0) {
 		status = ewaitfor(pid);
 		printstatus(0, status);

@@ -34,6 +34,7 @@ typedef struct Here Here;
 %left		ANDAND OROR NL
 %left		'!'
 %left <tree>	PIPE
+%left		PREDIR	/* fictitious */
 %right		'$'
 %left		SUB
 
@@ -73,7 +74,7 @@ cmdsan	: cmdsa			{ $$ = $1; }
 
 cmd	:		%prec LET		{ $$ = NULL; }
 	| simple				{ $$ = redirect(p, $1); if ($$ == &errornode) YYABORT; }
-	| redir cmd	%prec '!'		{ $$ = redirect(p, mk(nRedir, $1, $2)); if ($$ == &errornode) YYABORT; }
+	| redir cmd	%prec PREDIR		{ $$ = redirect(p, mk(nRedir, $1, $2)); if ($$ == &errornode) YYABORT; }
 	| first assign				{ $$ = redirect(p, mk(nAssign, $1, $2)); }
 	| fn					{ $$ = redirect(p, $1); }
 	| binder nl '(' bindings ')' nl cmd	{ $$ = redirect(p, mk($1, $4, $7)); }

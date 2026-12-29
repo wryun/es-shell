@@ -88,7 +88,8 @@ typedef struct Here Here;
     ENDFILE = 281,                 /* ENDFILE  */
     ERROR = 282,                   /* ERROR  */
     MATCH = 283,                   /* MATCH  */
-    PIPE = 284                     /* PIPE  */
+    PIPE = 284,                    /* PIPE  */
+    PREDIR = 285                   /* PREDIR  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -97,13 +98,13 @@ typedef struct Here Here;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 40 "./parse.y"
+#line 41 "./parse.y"
 
 	Tree *tree;
 	char *str;
 	NodeKind kind;
 
-#line 107 "y.tab.h"
+#line 108 "y.tab.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

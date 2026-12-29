@@ -4,10 +4,6 @@
 
 #include "es.h"
 
-#if NeXT
-extern int open(const char *, int, ...);
-#endif
-
 #define	MINFD	3
 
 
@@ -32,47 +28,30 @@ extern int eopen(char *name, OpenKind k) {
 	return open(name, mode_masks[k], 0666);
 }
 
-/* opendevzero -- open /dev/zero with FD_CLOEXEC on an fd at least MINFD */
-extern int opendevzero(void) {
-	static int devzero = -1;
-	if (devzero == -1) {
-		int e, dup, flags;
-		devzero = open("/dev/zero", O_RDONLY);
-		if (devzero == -1)
-			return devzero;
-		dup = fcntl(devzero, F_DUPFD, MINFD);
-		e = errno;
-		close(devzero);
-		errno = e;
-		devzero = dup;
-		if (devzero == -1)
-			return devzero;
-
-		flags = fcntl(devzero, F_GETFD);
-		if (flags == -1) {
-			e = errno;
-			close(devzero);
-			errno = e;
-			devzero = -1;
-			return devzero;
-		}
-		flags |= FD_CLOEXEC;
-		fcntl(devzero, F_SETFD, flags);
-	}
-	return devzero;
+extern int setminfd(int fd) {
+	int e, dup;
+	if (fd < 0 || fd >= MINFD)
+		return fd;
+	dup = fcntl(fd, F_DUPFD, MINFD);
+	e = errno;
+	close(fd);
+	errno = e;
+	return dup;
 }
 
+extern int setcloexec(int fd) {
+	int e, flags, result;
+	flags  = (fd >= 0)     ? fcntl(fd, F_GETFD) : -1;
+	result = (flags != -1) ? fcntl(fd, F_SETFD, flags | FD_CLOEXEC) : -1;
+	if (result != -1)
+		return result;
+	e = errno;
+	close(fd);
+	errno = e;
+	return -1;
+}
+
+/* open /dev/tty with O_NONBLOCK */
 extern int opentty(void) {
-	int e = 0, old, fd = 2;
-	if (isatty(fd))
-		return fcntl(fd, F_DUPFD, MINFD);
-	old = open("/dev/tty", O_RDWR|O_NONBLOCK);
-	fd = fcntl(old, F_DUPFD, MINFD);
-	if (fd == -1)
-		e = errno;
-	close(old);
-	if (e != 0)
-		errno = e;
-	assert(fd < 0 || fd >= MINFD);
-	return fd;
+	return open("/dev/tty", O_RDWR|O_NONBLOCK);
 }
