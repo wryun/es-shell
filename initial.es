@@ -278,11 +278,12 @@ fn vars {
 		if {!{$export || $priv || $intern}} {
 			export = true
 		}
+		let (the-vars = ())
 		let (
-			fn dovar var {
+			fn addvar var {
 				# print functions and/or settor vars
 				if {$all || if {~ $var fn-*} $fns {~ $var set-*} $sets $vars} {
-					echo <={%var $var}
+					the-vars = $the-vars $var
 				}
 			}
 		) {
@@ -290,13 +291,14 @@ fn vars {
 				for (var = <=$&vars)
 					# if not exported but in priv
 					if {$all || if {~ $var $noexport} $priv $export} {
-						dovar $var
+						addvar $var
 					}
 			}
 			if {$all || $intern} {
 				for (var = <=$&internals)
-					dovar $var
+					addvar $var
 			}
+			var $the-vars
 		}
 	}
 }
