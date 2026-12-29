@@ -342,10 +342,9 @@ static Boolean Cconv(Format *f) {
 /* %E -- print a term */
 static Boolean Econv(Format *f) {
 	Term *term = va_arg(f->args, Term *);
-	Closure *closure = getclosure(term, NULL);
 
-	if (closure != NULL)
-		fmtprint(f, (f->flags & FMT_altform) ? "%#C" : "%C", closure);
+	if (isclosure(term))
+		fmtprint(f, (f->flags & FMT_altform) ? "%#C" : "%C", getclosure(term, NULL));
 	else
 		fmtprint(f, (f->flags & FMT_altform) ? "%S" : "%s", getstr(term));
 	return FALSE;
