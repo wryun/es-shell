@@ -118,8 +118,7 @@ extern void undefer(int ticket);
 extern Term *mkterm(char *str, Closure *closure);
 extern Term *mkstr(char *str);
 extern char *getstr(Term *term);
-extern Closure *getclosure(Term *term);
-extern Closure *getclosureinrefscope(Term *term, Dict **refdictp);
+extern Closure *getclosure(Term *term, Dict **refdictp);
 extern Term *termcat(Term *t1, Term *t2);
 extern Boolean termeq(Term *term, const char *s);
 extern Boolean isclosure(Term *term);
@@ -146,8 +145,7 @@ extern Tree *gcmk(NodeKind VARARGS);	/* gcalloc a tree node */
 /* closure.c */
 
 extern Closure *mkclosure(Tree *tree, Binding *binding);
-extern Closure *extractbindings(Tree *tree);
-extern Closure *extractbindingsinrefscope(Tree *tree, Dict **refdictp);
+extern Closure *extractbindings(Tree *tree, Dict **refdictp);
 extern Binding *mkbinding(char *name, List *defn, Binding *next);
 extern Binding *reversebindings(Binding *binding);
 

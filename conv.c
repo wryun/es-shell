@@ -15,7 +15,7 @@ static Boolean Lconv(Format *f) {
 	for (; lp != NULL; lp = next) {
 		next = lp->next;
 		if (altform && isclosure(lp->term))
-			fmtprint(f, "%#C%s", getclosure(lp->term), next == NULL ? "" : sep);
+			fmtprint(f, "%#C%s", getclosure(lp->term, NULL), next == NULL ? "" : sep);
 		else
 			fmtprint(f, altform ? "%S%s" : "%s%s", getstr(lp->term), next == NULL ? "" : sep);
 	}
@@ -243,9 +243,10 @@ static RefSet *refsetfrombinding(Binding *b, RefSet *rs) {
 
 		if (p == NULL || p->count <= 2)
 			for (lp = b->defn; lp != NULL; lp = lp->next) {
-				Closure *c;
-				if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
+				if (isclosure(lp->term)) {
+					Closure *c = getclosure(lp->term, NULL);
 					rs = refsetfrombinding(c->binding, rs);
+				}
 			}
 	}
 	return rs;
@@ -278,9 +279,10 @@ static RefSet *refset = NULL;
 
 extern void refsetfromlist(List *lp) {
 	for (; lp != NULL; lp = lp->next) {
-		Closure *c;
-		if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
+		if (isclosure(lp->term)) {
+			Closure *c = getclosure(lp->term, NULL);
 			refset = refsetfrombinding(c->binding, refset);
+		}
 	}
 }
 
@@ -340,7 +342,7 @@ static Boolean Cconv(Format *f) {
 /* %E -- print a term */
 static Boolean Econv(Format *f) {
 	Term *term = va_arg(f->args, Term *);
-	Closure *closure = getclosure(term);
+	Closure *closure = getclosure(term, NULL);
 
 	if (closure != NULL)
 		fmtprint(f, (f->flags & FMT_altform) ? "%#C" : "%C", closure);

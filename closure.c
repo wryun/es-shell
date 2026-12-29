@@ -86,50 +86,27 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 	RefReturn(bindings);
 }
 
-extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
+extern Closure *extractbindings(Tree *tree0, Dict **refdictp) {
 	Closure *result;
 	Ref(Tree *, tree, tree0);
 	Ref(Binding *, bindings, NULL);
+	Ref(Dict *, localref, NULL);
 
-	assert(tree != NULL);
-	while (tree != NULL && tree->kind == nList && tree->u[1].p == NULL)
-		tree = tree->u[0].p;
+	assert(tree != NULL && tree->kind == nClosure);
 
-	switch (tree->kind) {
-	case nClosure:
-		do {
-			bindings = extract(tree->u[0].p, bindings, refdictp);
-			tree = tree->u[1].p;
-			assert(tree != NULL);
-			while (tree->kind == nList && tree->u[1].p == NULL)
-				tree = tree->u[0].p;
-		} while (tree->kind == nClosure);
-		assert(tree->kind == nThunk || tree->kind == nLambda);
-		break;
-	case nConcat: {
-		Tree *t = tree;
-		while (t != NULL && t->kind == nConcat)
-			t = t->u[0].p;
-		if (t == NULL || t->kind != nPrim)
-			fail("$&parse", "bad closure: %T", tree);
-		break;
-	}
-	case nThunk: case nLambda: case nPrim: case nList:
-		break;
-	default:
-		fail("$&parse", "bad closure: %T", tree);
-	}
+	if (refdictp == NULL)
+		refdictp = &localref;
+	if (*refdictp == NULL)
+		*refdictp = mkdict();
+
+	do {
+		bindings = extract(tree->u[0].p, bindings, refdictp);
+		tree = tree->u[1].p;
+		assert(tree != NULL);
+	} while (tree->kind == nClosure);
+
 	result = mkclosure(tree, bindings);
-	RefEnd2(bindings, tree);
-	return result;
-}
-
-extern Closure *extractbindings(Tree *tree0) {
-	Closure *result;
-	Ref(Tree *, tree, tree0);
-	Ref(Dict *, refdict, mkdict());
-	result = extractbindingsinrefscope(tree, &refdict);
-	RefEnd2(refdict, tree);
+	RefEnd3(localref, bindings, tree);
 	return result;
 }
 

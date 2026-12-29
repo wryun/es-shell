@@ -67,7 +67,7 @@ test 'bad %closure syntax' {
 		let ((status output) = <={$&backquote \n {
 			$es -c 'catch @ e {echo caught $e} {''%closure(a=b)'^$body^'''}'
 		}}) {
-			assert {~ $output 'caught error $&parse'*} $body body output
+			assert {~ $output 'caught error'*} $body body output
 			assert {~ $status 0} $body body result
 		}
 	}

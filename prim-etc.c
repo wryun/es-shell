@@ -95,7 +95,7 @@ PRIM(whatis) {
 		fail("$&whatis", "usage: $&whatis program");
 	Ref(List *, lp, list);
 	Ref(Term *, term, lp->term);
-	if (getclosure(term) == NULL) {
+	if (getclosure(term, NULL) == NULL) {
 		List *fn;
 		Ref(char *, prog, getstr(term));
 		assert(prog != NULL);
@@ -249,7 +249,7 @@ PRIM(noreturn) {
 	if (list == NULL)
 		fail("$&noreturn", "usage: $&noreturn lambda args ...");
 	Ref(List *, lp, list);
-	Ref(Closure *, closure, getclosure(lp->term));
+	Ref(Closure *, closure, getclosure(lp->term, NULL));
 	if (closure == NULL || closure->tree->kind != nLambda)
 		fail("$&noreturn", "$&noreturn: %E is not a lambda", lp->term);
 	Ref(Tree *, tree, closure->tree);

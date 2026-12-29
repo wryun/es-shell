@@ -38,7 +38,7 @@ extern Tree *thunkify(Tree *tree) {
 	Tree *t;
 	for (t = tree; t != NULL && t->kind == nList && t->CDR == NULL; t = t->CAR)
 		;
-	return (t != NULL && t->kind == nThunk) ? tree : mk(nThunk, tree);
+	return (t != NULL && t->kind == nThunk) ? t : mk(nThunk, tree);
 }
 
 /* firstis -- check if the first word of a literal command matches a known string */

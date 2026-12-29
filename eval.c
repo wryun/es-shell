@@ -342,7 +342,7 @@ restart:
 	assert(list->term != NULL);
 	did_assign = FALSE;
 
-	if ((cp = getclosure(list->term)) != NULL) {
+	if ((cp = getclosure(list->term, NULL)) != NULL) {
 		switch (cp->tree->kind) {
 		    case nPrim:
 			assert(cp->binding == NULL);
@@ -369,7 +369,7 @@ restart:
 				if (funcname != NULL)
 					varpop(&p);
 				RefEnd2(context, tree);
-	
+
 			CatchException (e)
 
 				if (termeq(e->term, "return")) {
@@ -380,24 +380,8 @@ restart:
 
 			EndExceptionHandler
 			break;
-		    case nList: {
-			Ref(List *, lp, glom(cp->tree, cp->binding, TRUE));
-			list = append(lp, list->next);
-			RefEnd(lp);
-			goto restart;
-		    }
-		    case nConcat: {
-			Ref(Tree *, t, cp->tree);
-			while (t->kind == nConcat)
-				t = t->u[0].p;
-			if (t->kind == nPrim)
-				fail("es:eval", "invalid primitive name: %T", cp->tree);
-			RefEnd(t);
-		    }
-		    FALLTHROUGH;
 		    default:
-			panic("eval: bad closure node kind %d",
-			      cp->tree->kind);
+			panic("eval: bad closure node kind %d", cp->tree->kind);
 		    }
 		goto done;
 	}
@@ -431,7 +415,7 @@ restart:
 
 	Ref(List *, fn, pathsearch(list->term));
 	if (fn != NULL && fn->next == NULL
-	    && (cp = getclosure(fn->term)) == NULL) {
+	    && (cp = getclosure(fn->term, NULL)) == NULL) {
 		gcdisable();
 		list = mklist(mkstr("%run"), append(fn, list));
 		gcenable();

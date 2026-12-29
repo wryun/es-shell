@@ -174,14 +174,10 @@ static List *glom1(Tree *tree, Binding *binding, Dict **refdictp) {
 			list = mklist(mkterm(NULL, mkclosure(tp, bp)), NULL);
 			tp = NULL;
 			break;
-		case nClosure: {
-			Closure *c = (refdictp != NULL)
-				? extractbindingsinrefscope(tp, refdictp)
-				: extractbindings(tp);
-			list = mklist(mkterm(NULL, c), NULL);
+		case nClosure:
+			list = mklist(mkterm(NULL, extractbindings(tp, refdictp)), NULL);
 			tp = NULL;
 			break;
-		}
 		case nPrim:
 			list = mklist(mkterm(NULL, mkclosure(tp, NULL)), NULL);
 			tp = NULL;
