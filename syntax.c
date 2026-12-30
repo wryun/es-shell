@@ -124,94 +124,95 @@ extern Tree *mkpipe(Tree *t1, int outfd, int infd, Tree *t2) {
 }
 
 /*
- * redirections -- these involve queueing up redirection in the prefix of a
+ * redirections -- these involve queueing up redirections in the prefix of a
  *	tree and then rewriting the tree to include the appropriate commands
  */
 
-static Tree placeholder = { nRedir, {{NULL}} };
-
-extern Tree *redirect(Parser *p, Tree *t) {
-	Tree *r, *rp;
+/* devfdwalk -- find nDevfd nodes, replace them with $_devfdN, and collect the "wrappers" */
+static Tree *devfdwalk(Tree *t, Tree **wrappersp) {
 	if (t == NULL)
 		return NULL;
-	if (t->kind != nRedir)
+	switch (t->kind) {
+	case nDevfd: {
+		static int id = 0;
+		Tree *var = mk(nWord, pstr("_devfd%d", id++));
+		Tree *cmd = prefix(t->u[0].s, treecons(var, treecons(t->u[1].p, NULL)));
+		*wrappersp = redirappend(*wrappersp, cmd);
+		return mk(nVar, var);
+	}
+	case nWord: case nQword: case nPrim:
+	case nPipe: case nThunk: case nLambda:
 		return t;
-	r = t->CAR;
-	t = t->CDR;
-	for (; r->kind == nRedir; r = r->CDR) {
-		if (t->kind != nList && t->kind != nRedir) {
-			yyerror(p, "bad command in /dev/fd redirection");
-			return NULL;
-		}
-		t = treeappend(t, r->CAR);
+	case nCall: case nVar: case nClosure:
+	case nFor: case nLet: case nLocal:
+		/* binder bodies (t->u[1].p) already walked by now */
+		t->u[0].p = devfdwalk(t->u[0].p, wrappersp);
+		return t;
+	case nAssign: case nConcat: case nList: case nMatch:
+	case nExtract: case nVarsub: case nRedir:
+		t->u[0].p = devfdwalk(t->u[0].p, wrappersp);
+		t->u[1].p = devfdwalk(t->u[1].p, wrappersp);
+		return t;
+	default:
+		panic("parse: bad node kind %d", t->kind);
 	}
-	for (rp = r; rp->CAR != &placeholder; rp = rp->CDR) {
-		assert(rp != NULL);
-		assert(rp->kind == nList);
-	}
-	if (firstis(r, "%heredoc"))
-		if (!queueheredoc(p, r))
-			return &errornode;
-	rp->CAR = thunkify(redirect(p, t));
-	return r;
 }
 
+/* doredirect -- unwind a chain of nRedir nodes, queueing heredocs */
+static Tree *doredirect(Parser *p, Tree *t) {
+	Tree *r;
+	if (t == NULL || t->kind != nRedir)
+		return t;
+	r = t->CAR;
+	assert(r->kind == nList);
+	if (firstis(r, "%heredoc")) {
+		assert(p != NULL);
+		if (!queueheredoc(p, r))
+			return &errornode;
+	}
+	t = doredirect(p, t->CDR);
+	if (t == &errornode)
+		return &errornode;
+	return treeconsend(r, thunkify(t));
+}
+
+/* redirect -- rewrite /dev/fd operations and queued redirections */
+extern Tree *redirect(Parser *p, Tree *t) {
+	Tree *wrappers = NULL;
+	t = devfdwalk(t, &wrappers);
+	return doredirect(p, treeappend(wrappers, t));
+}
+
+/* mkredircmd -- make a redirection command prefix with a file descriptor */
 extern Tree *mkredircmd(char *cmd, int fd) {
 	return prefix(cmd, prefix(pstr("%d", fd), NULL));
 }
 
+/* mkredir -- attach a target file or heredoc/string argument to a redirection */
 extern Tree *mkredir(Parser *p, Tree *cmd, Tree *file) {
-	Tree *word = NULL;
-	if (file != NULL && file->kind == nThunk) {	/* /dev/fd operations */
-		char *op;
-		Tree *var;
-		static int id = 0;
-		if (firstis(cmd, "%open"))
-			op = "%readfrom";
-		else if (firstis(cmd, "%create"))
-			op = "%writeto";
-		else {
+	if (firstis(cmd, "%heredoc"))
+		return treeappend(cmd, mk(nList, file, NULL));
+	if (!firstis(cmd, "%here")) {
+		if (file != NULL && (file->kind == nThunk || file->kind == nLambda))
 			yyerror(p, "bad /dev/fd redirection");
-			op = "";
-		}
-		var = mk(nWord, pstr("_devfd%d", id++));
-		cmd = treecons(
-			mk(nWord, op),
-			treecons(var, NULL)
-		);
-		word = treecons(mk(nVar, var), NULL);
-	} else if (!firstis(cmd, "%heredoc") && !firstis(cmd, "%here"))
 		file = mk(nCall, prefix("%one", treecons(file, NULL)));
-	cmd = treeappend(
-		cmd,
-		treecons(
-			file,
-			treecons(&placeholder, NULL)
-		)
-	);
-	if (word != NULL)
-		cmd = mk(nRedir, word, cmd);
-	return cmd;
+	}
+	return treeconsend(cmd, file);
 }
 
-/* mkclose -- make a %close node with a placeholder */
+/* mkclose -- make a %close node */
 extern Tree *mkclose(int fd) {
-	return prefix("%close", prefix(pstr("%d", fd), treecons(&placeholder, NULL)));
+	return mkredircmd("%close", fd);
 }
 
-/* mkdup -- make a %dup node with a placeholder */
+/* mkdup -- make a %dup node */
 extern Tree *mkdup(int fd0, int fd1) {
-	return prefix("%dup",
-		      prefix(pstr("%d", fd0),
-			     prefix(pstr("%d", fd1),
-				    treecons(&placeholder, NULL))));
+	return prefix("%dup", prefix(pstr("%d", fd0), prefix(pstr("%d", fd1), NULL)));
 }
 
 /* redirappend -- destructively add to the list of redirections, before any other nodes */
 extern Tree *redirappend(Tree *tree, Tree *r) {
 	Tree *t, **tp;
-	for (; r->kind == nRedir; r = r->CDR)
-		tree = treeappend(tree, r->CAR);
 	assert(r->kind == nList);
 	for (t = tree, tp = &tree; t != NULL && t->kind == nRedir; t = *(tp = &t->CDR))
 		;
@@ -221,7 +222,7 @@ extern Tree *redirappend(Tree *tree, Tree *r) {
 }
 
 /* mkmatch -- rewrite match as appropriate if with ~ commands */
-extern Tree *mkmatch(Tree *subj, Tree *cases) {
+extern Tree *mkmatch(Parser *p, Tree *subj, Tree *cases) {
 	const char *varname = "matchexpr";
 	Tree *sass, *svar, *matches;
 	/*
@@ -246,13 +247,13 @@ extern Tree *mkmatch(Tree *subj, Tree *cases) {
 		if (pattlist != NULL && pattlist->kind != nList)
 			pattlist = treecons(pattlist, NULL);
 		match = treecons(
-			thunkify(mk(nMatch, svar, pattlist)),
+			thunkify(redirect(p, mk(nMatch, svar, pattlist))),
 			treecons(cmd, NULL)
 		);
 		matches = treeappend(matches, match);
 	}
 	matches = thunkify(prefix("if", matches));
-	return mk(nLocal, sass, matches);
+	return redirect(p, mk(nLocal, sass, matches));
 }
 
 /* firstprepend -- insert a command node before its arg nodes after all redirections */

@@ -291,7 +291,7 @@ PRIM(readfrom) {
 	if ((pid = pipefork(p, NULL)) == 0) {
 		close(p[0]);
 		mvfd(p[1], 1);
-		esexit(exitstatus(eval1(input, evalflags &~ eval_inchild)));
+		esexit(exitstatus(eval1(input, evalflags | eval_inchild)));
 	}
 
 	close(p[1]);
@@ -299,7 +299,7 @@ PRIM(readfrom) {
 	varpush(&push, var, lp);
 
 	ExceptionHandler
-		lp = eval1(cmd, evalflags);
+		lp = eval1(cmd, evalflags &~ eval_inchild);
 	CatchException (e)
 		close(p[0]);
 		ewaitfor(pid);
@@ -311,6 +311,8 @@ PRIM(readfrom) {
 	printstatus(0, status);
 	varpop(&push);
 	RefEnd3(cmd, input, var);
+	if (evalflags & eval_inchild)
+		esexit(exitstatus(lp));
 	RefReturn(lp);
 }
 
@@ -331,7 +333,7 @@ PRIM(writeto) {
 	if ((pid = pipefork(p, NULL)) == 0) {
 		close(p[1]);
 		mvfd(p[0], 0);
-		esexit(exitstatus(eval1(output, evalflags &~ eval_inchild)));
+		esexit(exitstatus(eval1(output, evalflags | eval_inchild)));
 	}
 
 	close(p[0]);
@@ -339,7 +341,7 @@ PRIM(writeto) {
 	varpush(&push, var, lp);
 
 	ExceptionHandler
-		lp = eval1(cmd, evalflags);
+		lp = eval1(cmd, evalflags &~ eval_inchild);
 	CatchException (e)
 		close(p[1]);
 		ewaitfor(pid);
@@ -351,6 +353,8 @@ PRIM(writeto) {
 	printstatus(0, status);
 	varpop(&push);
 	RefEnd3(cmd, output, var);
+	if (evalflags & eval_inchild)
+		esexit(exitstatus(lp));
 	RefReturn(lp);
 }
 #endif
