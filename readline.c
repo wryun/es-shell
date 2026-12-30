@@ -51,24 +51,30 @@ extern void loghistory(char *cmd) {
 }
 
 static int count_history(void) {
-	int i, n, count = 0, fd = eopen(history, oOpen);
+	int i, n, fd = eopen(history, oOpen);
+	volatile int count = 0;
 	char buf[4096];
 	if (fd < 0)
 		return -1;
-	while ((n = read(fd, &buf, 4096)) != 0) {
-		if (n < 0) {
-			if (errno == EINTR) {
-				SIGCHK();
-				continue;
-			} else {
-				close(fd);
-				return -1;
+	ExceptionHandler
+		while ((n = read(fd, &buf, 4096)) != 0) {
+			if (n < 0) {
+				if (errno == EINTR) {
+					SIGCHK();
+					continue;
+				} else {
+					close(fd);
+					return -1;
+				}
 			}
+			for (i = 0; i < n; i++)
+				if (buf[i] == '\n')
+					count++;
 		}
-		for (i = 0; i < n; i++)
-			if (buf[i] == '\n')
-				count++;
-	}
+	CatchException (e)
+		close(fd);
+		throw(e);
+	EndExceptionHandler
 	close(fd);
 	return count;
 }
@@ -417,7 +423,7 @@ PRIM(readline) {
 	char *line;
 	char *prompt = (list == NULL ? "" : getstr(list->term));
 	if (list != NULL && list->next != NULL)
-		fail("$&readline", "usage: %read-line [prompt]");
+		fail("$&readline", "usage: %%read-line [prompt]");
 
 	if (!isatty(fdmap(0))) {
 		list = prim("read", NULL, 0);

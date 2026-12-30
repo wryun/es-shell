@@ -8,7 +8,7 @@ struct Format {
 	int invoker;
     /* for the buffer maintenance routines */
 	char *buf, *bufbegin, *bufend;
-	int flushed;
+	int flushed, error;
 	int (*grow)(Format *, size_t);
 	union { int n; void *p; } u;
 };

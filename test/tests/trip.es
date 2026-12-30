@@ -120,6 +120,18 @@ test 'redirections' {
 	assert {~ `` \n {$es -c 'cat >[0=]' >[2=1]} *'cat:'*'Bad file '*}
 	assert {~ `` \n {$es -c 'cat >(1 2 3)' >[2=1]} *'too many'*}
 	assert {~ `` \n {$es -c 'cat >()' >[2=1]} *'null'*}
+
+	assert {~ `` \n {cat < <{echo hello world}} 'hello world'}
+	assert {~ `` \n {< <{echo hello world} cat} 'hello world'}
+	assert {~ `` \n {echo hello > >{tr a-z A-Z}} 'HELLO'}
+	assert {~ `` \n {cat < <{echo hello} > >{tr a-z A-Z}} 'HELLO'}
+	assert {~ `` '' {cat (<{echo one} <{echo two})} one^\n^two^\n}
+	assert {~ `` \n {let (f = <{echo from let}) cat $f} 'from let'}
+	assert {~ `` '' {for (f = <{echo one} <{echo two}) cat $f} one^\n^two^\n}
+	assert {~ `` \n {echo hi | tee >{sed 's/^/p1:/'} > /dev/null} 'p1:hi'}
+	assert {~ `` \n {echo hi | tee > /dev/null >{sed 's/^/p1:/'}} 'p1:hi'}
+	assert {~ <={%read < <{echo builtin read}} 'builtin read'}
+	assert {~ `` '' {cat <<< {echo hi}} '{echo hi}'}
 }
 
 test 'exceptions' {

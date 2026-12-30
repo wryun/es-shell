@@ -59,10 +59,10 @@ const char dnw[] = {
 
 /* scanerror -- called for lexical errors */
 static void scanerror(Parser *p, int c, char *s) {
+	yyerror(p, s);
 	while (c != '\n' && c != EOF)
 		c = get(p);
 	unget(p, '\n');
-	yyerror(p, s);
 }
 
 /*
@@ -120,6 +120,16 @@ static Boolean getfds(Parser *p, int fd[2], int c, int default0, int default1) {
 		return FALSE;
 	}
 	return TRUE;
+}
+
+/* isdevfd -- skip whitespace to see if '{' follows a redirection */
+static Boolean isdevfd(Parser *p, int c) {
+	while (c == ' ' || c == '\t')
+		c = get(p);
+	if (c == '{')
+		return TRUE;
+	unget(p, c);
+	return FALSE;
 }
 
 extern int yylex(YYSTYPE *y, Parser *p) {
@@ -336,8 +346,16 @@ top:	while ((c = get(p)) == ' ' || c == '\t')
 		else if (c == '=') {
 			p->ws = NW;
 			return CALL;
-		} else
+		} else {
 			cmd = "%open";
+			if (c != '[') {
+				p->ws = NW;
+				if (isdevfd(p, c))
+					return READFROM;
+				y->tree = mkredircmd(cmd, fd[0]);
+				return REDIR;
+			}
+		}
 		goto redirection;
 	case '>':
 		fd[0] = 1;
@@ -350,8 +368,16 @@ top:	while ((c = get(p)) == ' ' || c == '\t')
 		else if (c == '<') {
 			c = get(p);
 			cmd = "%open-create";
-		} else
+		} else {
 			cmd = "%create";
+			if (c != '[') {
+				p->ws = NW;
+				if (isdevfd(p, c))
+					return WRITETO;
+				y->tree = mkredircmd(cmd, fd[0]);
+				return REDIR;
+			}
+		}
 		goto redirection;
 	redirection:
 		p->ws = NW;

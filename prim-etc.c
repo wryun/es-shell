@@ -93,26 +93,27 @@ PRIM(whatis) {
 	/* the logic in here is duplicated in eval() */
 	if (list == NULL || list->next != NULL)
 		fail("$&whatis", "usage: $&whatis program");
-	Ref(Term *, term, list->term);
+	Ref(List *, lp, list);
+	Ref(Term *, term, lp->term);
 	if (getclosure(term) == NULL) {
 		List *fn;
 		Ref(char *, prog, getstr(term));
 		assert(prog != NULL);
 		fn = varlookup2("fn-", prog, NULL);
 		if (fn != NULL)
-			list = fn;
+			lp = fn;
 		else {
 			if (isabsolute(prog)) {
 				char *error = checkexecutable(prog);
 				if (error != NULL)
 					fail("$&whatis", "%s: %s", prog, error);
 			} else
-				list = pathsearch(term);
+				lp = pathsearch(term);
 		}
 		RefEnd(prog);
 	}
 	RefEnd(term);
-	return list;
+	RefReturn(lp);
 }
 
 PRIM(split) {
@@ -140,16 +141,21 @@ PRIM(var) {
 	Ref(List *, result, NULL);
 	gcdisable();
 	startrefscope();
-	for (lp = list; lp != NULL; lp = lp->next)
-		refsetfromlist(varlookup(getstr(lp->term), NULL));
-	for (lp = list; lp != NULL; lp = lp->next) {
-		char *name;
-		List *defn;
-		name = getstr(lp->term);
-		defn = varlookup(name, NULL);
-		result = mklist(mkstr(str("%S = %#L", name, defn, " ")), result);
-		reprintrefscope();
-	}
+	ExceptionHandler
+		for (lp = list; lp != NULL; lp = lp->next)
+			refsetfromlist(varlookup(getstr(lp->term), NULL));
+		for (lp = list; lp != NULL; lp = lp->next) {
+			char *name;
+			List *defn;
+			name = getstr(lp->term);
+			defn = varlookup(name, NULL);
+			result = mklist(mkstr(str("%S = %#L", name, defn, " ")), result);
+			reprintrefscope();
+		}
+	CatchException (e)
+		endrefscope();
+		throw(e);
+	EndExceptionHandler
 	endrefscope();
 	gcenable();
 	result = reverse(result);

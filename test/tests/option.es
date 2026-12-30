@@ -4,6 +4,7 @@ test 'es -c' {
 	assert {!$es -c >[2] /dev/null} 'bad flags produce a bad exit status'
 	assert {~ `` \n {$es -c 'echo $0 $2 $#*' a b c d e f} <={%flatten ' ' $es b 6}} 'shell positional args represented correctly'
 	assert {~ `` \n {$es -c 'echo command # comment'} 'command'} 'comments in command strings ignored correctly'
+	assert {$es -c ''} 'es -c '''' exits true'
 }
 
 test 'es -e' {
