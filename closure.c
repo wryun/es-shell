@@ -31,42 +31,6 @@ static size_t ClosureScan(void *p) {
 	return sizeof (Closure);
 }
 
-/* revtree -- destructively reverse a list stored in a tree */
-static Tree *revtree(Tree *tree) {
-	Tree *prev, *next;
-	if (tree == NULL)
-		return NULL;
-	prev = NULL;
-	do {
-		assert(tree->kind == nList);
-		next = tree->u[1].p;
-		tree->u[1].p = prev;
-		prev = tree;
-	} while ((tree = next) != NULL);
-	return prev;
-}
-
-static char *doconcat(Tree *word0) {
-	if (word0 == NULL)
-		return NULL;
-	switch (word0->kind) {
-	case nWord: case nQword:
-		return word0->u[0].s;
-	case nConcat: {
-		char *result = NULL;
-		Ref(Tree *, word, word0);
-		Ref(char *, l, doconcat(word->u[0].p));
-		Ref(char *, r, doconcat(word->u[1].p));
-		if (l != NULL && r != NULL)
-			result = str("%s%s", l, r);
-		RefEnd3(r, l, word);
-		return result;
-	}
-	default:
-		fail("$&parse", "bad definition in %%closure: %T", word0);
-	}
-}
-
 static char *getrefid(Tree *defn) {
 	if (defn == NULL || defn->kind != nList)
 		return NULL;
@@ -89,84 +53,32 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 	for (; tree != NULL; tree = tree->u[1].p) {
 		assert(tree->kind == nList);
 		if (tree->u[0].p != NULL) {
-			char *name, *refid;
+			char *refid;
+			List *list;
 			Ref(Tree *, defn, tree->u[0].p);
-			Ref(List *, list, NULL);
-
 			assert(defn->kind == nAssign);
-			name = doconcat(defn->u[0].p);
-			if (name == NULL)
-				fail("$&parse", "bad variable name in %%closure: %T", defn->u[0].p);
-			bindings = mkbinding(name, NULL, bindings);
-			if ((refid = getrefid(defn->u[1].p)) != NULL) {
-				Binding *ref;
-				if ((ref = dictget(*refdictp, refid)) != NULL) {
+
+			Ref(List *, vars, glominert(defn->u[0].p, refdictp));
+			if (vars == NULL || vars->next != NULL || isclosure(vars->term))
+				fail("es:glom", "bad variable name in %%closure: %T", defn->u[0].p);
+			bindings = mkbinding(getstr(vars->term), NULL, bindings);
+			RefEnd(vars);
+
+			defn = defn->u[1].p;
+			if ((refid = getrefid(defn)) != NULL) {
+				Binding *ref = dictget(*refdictp, refid);
+				if (ref != NULL) {
 					bindings = ref;
-					RefPop2(list, defn);
+					RefPop(defn);
 					continue;
-				} else
-					*refdictp = dictput(*refdictp, refid, bindings);
+				}
+				*refdictp = dictput(*refdictp, refid, bindings);
 				defn = defn->u[1].p->u[1].p;
 			}
 
-			if (defn->u[1].p != NULL && defn->u[1].p->kind == nLambda) {
-				Term *term = mkterm(NULL, mkclosure(defn->u[1].p, NULL));
-				list = mklist(term, NULL);
-			} else {
-				defn = revtree(defn->u[1].p);
-				for (; defn != NULL; defn = defn->u[1].p) {
-					Term *term;
-					Ref(Tree *, word, defn->u[0].p);
-					assert(defn->kind == nList);
-					switch (word->kind) {
-					case nConcat: {
-						char *s = doconcat(word);
-						if (s == NULL) {
-							RefPop(word);
-							continue;
-						}
-						term = mkstr(s);
-						break;
-					}
-					case nQword:
-						/* eagerly parse sub-closures so they
-						 * have access to the enclosing $&ref scope.
-						 * boy, do I dislike %closure syntax! */
-						if (isclosurestr(word->u[0].s)) {
-							Closure *c;
-							Ref(Closure *volatile, sub, NULL);
-							ExceptionHandler
-								Ref(Tree *, np, parsestring(word->u[0].s));
-								if (np != NULL)
-									sub = extractbindingsinrefscope(np, refdictp);
-								RefEnd(np);
-							CatchException (e)
-								if (!termeq(e->term, "error"))
-									throw(e);
-							EndExceptionHandler
-							c = sub;
-							RefEnd(sub);
-							if (c != NULL) {
-								term = mkterm(NULL, c);
-								break;
-							}
-						}
-						FALLTHROUGH;
-					case nWord:
-						term = mkstr(word->u[0].s);
-						break;
-					case nPrim: case nLambda: case nThunk:
-						term = mkterm(NULL, mkclosure(word, NULL));
-						break;
-					default:
-						fail("$&parse", "bad definition in %%closure: %T\n", defn);
-					}
-					list = mklist(term, list);
-					RefEnd(word);
-				}
-			}
+			list = glominert(defn, refdictp);
 			bindings->defn = list;
-			RefEnd2(list, defn);
+			RefEnd(defn);
 		}
 	}
 
@@ -174,38 +86,27 @@ static Binding *extract(Tree *tree0, Binding *bindings0, Dict **refdictp) {
 	RefReturn(bindings);
 }
 
-extern Closure *extractbindingsinrefscope(Tree *tree0, Dict **refdictp) {
+extern Closure *extractbindings(Tree *tree0, Dict **refdictp) {
 	Closure *result;
 	Ref(Tree *, tree, tree0);
 	Ref(Binding *, bindings, NULL);
+	Ref(Dict *, localref, NULL);
 
-	assert(tree != NULL);
-	if (tree->kind == nList && tree->u[1].p == NULL)
-		tree = tree->u[0].p;
+	assert(tree != NULL && tree->kind == nClosure);
 
-	if (tree->kind == nClosure) {
-		do {
-			bindings = extract(tree->u[0].p, bindings, refdictp);
-			tree = tree->u[1].p;
-			if (tree == NULL)
-				fail("$&parse", "null body in %%closure");
-			if (tree->kind == nList && tree->u[1].p == NULL)
-				tree = tree->u[0].p;
-		} while (tree->kind == nClosure);
-		if (tree->kind != nThunk && tree->kind != nLambda && tree->kind != nList)
-			fail("$&parse", "bad body in %%closure: %T", tree);
-	}
+	if (refdictp == NULL)
+		refdictp = &localref;
+	if (*refdictp == NULL)
+		*refdictp = mkdict();
+
+	do {
+		bindings = extract(tree->u[0].p, bindings, refdictp);
+		tree = tree->u[1].p;
+		assert(tree != NULL);
+	} while (tree->kind == nClosure);
+
 	result = mkclosure(tree, bindings);
-	RefEnd2(bindings, tree);
-	return result;
-}
-
-extern Closure *extractbindings(Tree *tree0) {
-	Closure *result;
-	Ref(Tree *, tree, tree0);
-	Ref(Dict *, refdict, mkdict());
-	result = extractbindingsinrefscope(tree, &refdict);
-	RefEnd2(refdict, tree);
+	RefEnd3(localref, bindings, tree);
 	return result;
 }
 

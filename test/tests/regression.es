@@ -7,7 +7,7 @@
 # TODO not all tagged bugs have been covered. Some are hard to repro.
 test 'regressions' {
 	# https://github.com/wryun/es-shell/issues/5
-	assert {~ `` \n {$&a. >[2=1]} 'invalid primitive name: $&a^.'}
+	assert {~ `` \n {$&a. >[2=1]} 'bad closure: $&a^.'}
 
 	# https://github.com/wryun/es-shell/issues/7
 	# slow and busy, but we're testing for a race condition
@@ -30,7 +30,12 @@ test 'regressions' {
 	}
 
 	# https://github.com/wryun/es-shell/issues/57
-	assert {~ `` \n {let (n = '%closure (x = y) echo $x') {$n}} y}
+	let (exception = ()) {
+		catch @ e {exception = $e} {
+			'%closure (x = y) echo $x'
+		}
+		assert {~ $exception(1) error && ~ $exception(2) '$&parse'}
+	}
 
 	# https://github.com/wryun/es-shell/issues/63
 	assert {~ `` \n {() echo success} success}

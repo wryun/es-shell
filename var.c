@@ -43,7 +43,7 @@ static Boolean specialvar(const char *name) {
 static Boolean hasbindings(List *list) {
 	for (; list != NULL; list = list->next)
 		if (isclosure(list->term)) {
-			Closure *closure = getclosure(list->term);
+			Closure *closure = getclosure(list->term, NULL);
 			assert(closure != NULL);
 			if (closure->binding != NULL)
 				return TRUE;
@@ -467,7 +467,7 @@ static void importvar(char *name0, char *value, Dict **refdictp) {
 		for (list = defn; list != NULL; list = list->next) {
 			if (isclosurestr(list->term->str)) {
 				ExceptionHandler
-					getclosureinrefscope(list->term, refdictp);
+					getclosure(list->term, refdictp);
 				CatchException (e)
 					if (!termeq(e->term, "error"))
 						throw(e);
@@ -591,7 +591,7 @@ extern void initenv(char **envp, Boolean protected) {
 
 	Ref(Vector *, imported, mkvector(ENVSIZE));
 	Ref(char *, name, NULL);
-	Ref(Dict *, refdict, mkdict());
+	Ref(Dict *, refdict, NULL);
 	for (; (envstr = *envp) != NULL; envp++) {
 		size_t nlen;
 		char *eq = strchr(envstr, '=');

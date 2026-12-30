@@ -149,29 +149,33 @@ static List *subscript(List *list, List *subs) {
 }
 
 /* glom1 -- glom when we don't need to produce a quote list */
-static List *glom1(Tree *tree, Binding *binding) {
+static List *glom1(Tree *tree, Binding *binding, Dict **refdictp) {
 	Ref(List *, result, NULL);
 	Ref(List *, tail, NULL);
 	Ref(Tree *, tp, tree);
 	Ref(Binding *, bp, binding);
 
 	assert(!gcisblocked());
+	assert(refdictp == NULL || bp == NULL);
 
 	while (tp != NULL) {
 		Ref(List *, list, NULL);
 
 		switch (tp->kind) {
-		case nQword:
-			list = mklist(mkterm(tp->u[0].s, NULL), NULL);
-			tp = NULL;
-			break;
 		case nWord:
+		case nQword:
 			list = mklist(mkterm(tp->u[0].s, NULL), NULL);
 			tp = NULL;
 			break;
 		case nThunk:
 		case nLambda:
+			if (refdictp != NULL)
+				fail("es:glom", "bad definition in %%closure: %T", tp);
 			list = mklist(mkterm(NULL, mkclosure(tp, bp)), NULL);
+			tp = NULL;
+			break;
+		case nClosure:
+			list = mklist(mkterm(NULL, extractbindings(tp, refdictp)), NULL);
 			tp = NULL;
 			break;
 		case nPrim:
@@ -179,7 +183,9 @@ static List *glom1(Tree *tree, Binding *binding) {
 			tp = NULL;
 			break;
 		case nVar:
-			Ref(List *, var, glom1(tp->u[0].p, bp));
+			if (refdictp != NULL)
+				fail("es:glom", "bad definition in %%closure: %T", tp);
+			Ref(List *, var, glom1(tp->u[0].p, bp, NULL));
 			tp = NULL;
 			for (; var != NULL; var = var->next) {
 				list = listcopy(varlookup(getstr(var->term), bp));
@@ -196,35 +202,39 @@ static List *glom1(Tree *tree, Binding *binding) {
 			RefEnd(var);
 			break;
 		case nVarsub:
-			list = glom1(tp->u[0].p, bp);
+			if (refdictp != NULL)
+				fail("es:glom", "bad definition in %%closure: %T", tp);
+			list = glom1(tp->u[0].p, bp, NULL);
 			if (list == NULL)
 				fail("es:glom", "null variable name in subscript");
 			if (list->next != NULL)
 				fail("es:glom", "multi-word variable name in subscript");
 			Ref(char *, name, getstr(list->term));
 			list = varlookup(name, bp);
-			Ref(List *, sub, glom1(tp->u[1].p, bp));
+			Ref(List *, sub, glom1(tp->u[1].p, bp, NULL));
 			tp = NULL;
 			list = subscript(list, sub);
 			RefEnd2(sub, name);
 			break;
 		case nCall:
+			if (refdictp != NULL)
+				fail("es:glom", "bad definition in %%closure: %T", tp);
 			list = listcopy(walk(tp->u[0].p, bp, 0));
 			tp = NULL;
 			break;
 		case nList:
-			list = glom1(tp->u[0].p, bp);
+			list = glom1(tp->u[0].p, bp, refdictp);
 			tp = tp->u[1].p;
 			break;
 		case nConcat:
-			Ref(List *, l, glom1(tp->u[0].p, bp));
-			Ref(List *, r, glom1(tp->u[1].p, bp));
+			Ref(List *, l, glom1(tp->u[0].p, bp, refdictp));
+			Ref(List *, r, glom1(tp->u[1].p, bp, refdictp));
 			tp = NULL;
 			list = concat(l, r);
 			RefEnd2(r, l);
 			break;
 		default:
-			fail("es:glom", "glom1: bad node kind %d", tree->kind);
+			fail("es:glom", "glom1: bad node kind %d", tp->kind);
 		}
 
 		if (list != NULL) {
@@ -285,7 +295,7 @@ extern List *glom2(Tree *tree, Binding *binding, StrList **quotep) {
 			tp = NULL;
 			break;
 		default:
-			list = glom1(tp, bp);
+			list = glom1(tp, bp, NULL);
 			Ref(List *, lp, list);
 			for (; lp != NULL; lp = lp->next)
 				qlist = mkstrlist(QUOTED, qlist);
@@ -327,5 +337,11 @@ extern List *glom(Tree *tree, Binding *binding, Boolean globit) {
 		RefEnd(quote);
 		RefReturn(list);
 	} else
-		return glom1(tree, binding);
+		return glom1(tree, binding, NULL);
+}
+
+/* glominert -- glom a %closure Tree without context (no vars, calls, etc.) */
+extern List *glominert(Tree *tree, Dict **refdictp) {
+	assert(refdictp != NULL);
+	return glom1(tree, NULL, refdictp);
 }

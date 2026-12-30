@@ -8,13 +8,16 @@
 static Boolean Lconv(Format *f) {
 	List *lp, *next;
 	char *sep;
-	const char *fmt = (f->flags & FMT_altform) ? "%S%s" : "%s%s";
+	Boolean altform = (f->flags & FMT_altform) != 0;
 
 	lp = va_arg(f->args, List *);
 	sep = va_arg(f->args, char *);
 	for (; lp != NULL; lp = next) {
 		next = lp->next;
-		fmtprint(f, fmt, getstr(lp->term), next == NULL ? "" : sep);
+		if (altform && isclosure(lp->term))
+			fmtprint(f, "%#C%s", getclosure(lp->term, NULL), next == NULL ? "" : sep);
+		else
+			fmtprint(f, altform ? "%S%s" : "%s%s", getstr(lp->term), next == NULL ? "" : sep);
 	}
 	return FALSE;
 }
@@ -240,9 +243,10 @@ static RefSet *refsetfrombinding(Binding *b, RefSet *rs) {
 
 		if (p == NULL || p->count <= 2)
 			for (lp = b->defn; lp != NULL; lp = lp->next) {
-				Closure *c;
-				if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
+				if (isclosure(lp->term)) {
+					Closure *c = getclosure(lp->term, NULL);
 					rs = refsetfrombinding(c->binding, rs);
+				}
 			}
 	}
 	return rs;
@@ -275,9 +279,10 @@ static RefSet *refset = NULL;
 
 extern void refsetfromlist(List *lp) {
 	for (; lp != NULL; lp = lp->next) {
-		Closure *c;
-		if (isclosure(lp->term) && (c = getclosure(lp->term)) != NULL)
+		if (isclosure(lp->term)) {
+			Closure *c = getclosure(lp->term, NULL);
 			refset = refsetfrombinding(c->binding, refset);
+		}
 	}
 }
 
@@ -316,9 +321,9 @@ static Boolean Cconv(Format *f) {
 		refid = 0;
 	}
 
-	if (altform)
-		fmtprint(f, "%S", str("%C", closure));
-	else {
+	if (altform && binding == NULL && tree->kind != nPrim) {
+		fmtprint(f, "%#S", str("%T", tree));
+	} else {
 		if (binding != NULL) {
 			fmtprint(f, "%%closure(");
 			enclose(f, binding, refset, "");
@@ -337,10 +342,9 @@ static Boolean Cconv(Format *f) {
 /* %E -- print a term */
 static Boolean Econv(Format *f) {
 	Term *term = va_arg(f->args, Term *);
-	Closure *closure = getclosure(term);
 
-	if (closure != NULL)
-		fmtprint(f, (f->flags & FMT_altform) ? "%#C" : "%C", closure);
+	if (isclosure(term))
+		fmtprint(f, (f->flags & FMT_altform) ? "%#C" : "%C", getclosure(term, NULL));
 	else
 		fmtprint(f, (f->flags & FMT_altform) ? "%S" : "%s", getstr(term));
 	return FALSE;
@@ -354,7 +358,7 @@ static Boolean Sconv(Format *f) {
 	extern const char nw[];
 
 	s = va_arg(f->args, const unsigned char *);
-	if (f->flags & FMT_altform || *s == '\0' || *s == '~')
+	if (f->flags & FMT_altform || *s == '\0' || *s == '~' || streq((const char *)s, "%closure"))
 		goto quoteit;
 	for (t = s; (c = *t) != '\0'; t++)
 		if (nw[c] || c == '@' || c == '*' || c == '?' || c == '[' || iscntrl(c))

@@ -25,7 +25,36 @@ extern Term *mkstr(char *str) {
         return term;
 }
 
-extern Closure *getclosure(Term *term) {
+static Closure *parseclosure(Term *term, Dict **refdictp) {
+	Closure *c = NULL;
+	Ref(Term *, tp, term);
+	Ref(Tree *, np, parsestring(tp->str));
+
+	if (np != NULL && np->kind == nList && np->u[1].p == NULL)
+		np = np->u[0].p;
+	if (np == NULL) {
+		RefPop2(np, tp);
+		return NULL;
+	}
+
+	switch (np->kind) {
+	case nClosure:
+		c = extractbindings(np, refdictp);
+		break;
+	case nThunk: case nLambda: case nPrim:
+		c = mkclosure(np, NULL);
+		break;
+	default:
+		fail("es:glom", "bad closure: %T", np);
+	}
+
+	tp->closure = c;
+	tp->str = NULL;
+	RefEnd2(np, tp);
+	return c;
+}
+
+extern Closure *getclosure(Term *term, Dict **refdictp) {
 	if (term->closure == NULL) {
 		extern const char nw[];
 		char *s = term->str;
@@ -34,42 +63,8 @@ extern Closure *getclosure(Term *term) {
 			((*s == '{' || (*s == '@' && nw[(unsigned char)s[1]])) && s[strlen(s) - 1] == '}')
 			|| (*s == '$' && s[1] == '&')
 			|| isclosurestr(s)
-		) {
-			Closure *c;
-			Ref(Term *, tp, term);
-			Ref(Tree *, np, parsestring(s));
-			if (np == NULL) {
-				RefPop2(np, tp);
-				return NULL;
-			}
-			c = extractbindings(np);
-			tp->closure = c;
-			tp->str = NULL;
-			term = tp;
-			RefEnd2(np, tp);
-		}
-	}
-	return term->closure;
-}
-
-extern Closure *getclosureinrefscope(Term *term, Dict **refdictp) {
-	if (term->closure == NULL) {
-		char *s = term->str;
-		assert(s != NULL);
-		if (hasprefix(s, "%closure")) {
-			Closure *c;
-			Ref(Term *, tp, term);
-			Ref(Tree *, np, parsestring(s));
-			if (np == NULL) {
-				RefPop2(np, tp);
-				return NULL;
-			}
-			c = extractbindingsinrefscope(np, refdictp);
-			tp->closure = c;
-			tp->str = NULL;
-			term = tp;
-			RefEnd2(np, tp);
-		}
+		)
+			return parseclosure(term, refdictp);
 	}
 	return term->closure;
 }
