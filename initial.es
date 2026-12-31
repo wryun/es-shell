@@ -771,12 +771,27 @@ set-HOME = @ { local (set-home = ) home = $*; result $* }
 set-path = @ { local (set-PATH = ) PATH = <={%flatten : $*}; result $* }
 set-PATH = @ { local (set-path = ) path = <={%fsplit  : $*}; result $* }
 
+
 #	These settor functions call primitives to set data structures used
 #	inside of es.
 
 set-signals		= $&setsignals
 set-noexport		= $&setnoexport
 set-max-eval-depth	= $&setmaxevaldepth
+
+
+#	Setting locales within es is done with the $&setlocale primitive.  Only
+#	categories used by the runtime need a $&setlocale settor function, and
+#	$&setlocale is safe to call for categories (like LC_MESSAGES) which may
+#	not be defined on all systems, in which case it just passes the value
+#	through.
+
+set-LANG	= $&setlocale LANG
+set-LC_ALL	= $&setlocale LC_ALL
+set-LC_CTYPE	= $&setlocale LC_CTYPE
+set-LC_COLLATE	= $&setlocale LC_COLLATE
+set-LC_MESSAGES	= $&setlocale LC_MESSAGES
+
 
 #	If the primitives $&sethistory or $&resetterminal are defined (meaning
 #	that readline or editline is being used), setting the variables $TERM,
