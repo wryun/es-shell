@@ -184,19 +184,24 @@ static const struct Locale {
 	{ NULL, 0 }
 };
 
-static void setfallbacklocale(int category, char *lang) {
-	if (lang == NULL) {
-		List *langv = varlookup("LANG", NULL);
-		if (langv != NULL && langv->next == NULL)
-			lang = getstr(langv->term);
-	}
+static void setfallbacklocale(int category) {
+	char *lang = NULL;
+	List *langv = varlookup("LANG", NULL);
+	if (langv != NULL && langv->next == NULL)
+		lang = getstr(langv->term);
 	if (lang == NULL || *lang == '\0' || setlocale(category, lang) == NULL)
 		setlocale(category, "C");
 }
 
 static void resetlocales(char *lang) {
 	const Locale *l;
-	setfallbacklocale(LC_ALL, lang);
+	if (lang == NULL)
+		setfallbacklocale(LC_ALL);
+	else if (*lang == '\0')
+		setlocale(LC_ALL, "C");
+	else if (setlocale(LC_ALL, lang) == NULL)
+		return;
+
 	for (l = cats; l->name != NULL; l++) {
 		List *v;
 		if (l->cat == LC_ALL)
@@ -229,8 +234,10 @@ PRIM(setlocale) {
 		}
 	}
 	if ((!lang && category == -1)
-			|| (lp->next != NULL && lp->next->next != NULL))
+			|| (lp->next != NULL && lp->next->next != NULL)) {
+		RefPop(lp);
 		return lp->next;
+	}
 
 	Ref(char *, value, lp->next == NULL ? "" : getstr(lp->next->term));
 	if (category == LC_ALL) {
@@ -246,7 +253,7 @@ PRIM(setlocale) {
 			else if (*value != '\0')
 				setlocale(category, value);
 			else
-				setfallbacklocale(category, NULL);
+				setfallbacklocale(category);
 		}
 	}
 	RefEnd(value);

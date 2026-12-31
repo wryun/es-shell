@@ -32,6 +32,10 @@ Atomic slow = FALSE;
 #endif
 #endif
 
+#if HAVE_STRSIGNAL && !defined(strsignal)
+extern char *strsignal(int);
+#endif
+
 
 /*
  * name<->signal mappings
