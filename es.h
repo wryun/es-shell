@@ -136,6 +136,7 @@ extern int length(List *list);
 extern List *listify(int argc, char **argv);
 extern Term *nth(List *list, int n);
 extern List *sortlist(List *list);
+extern List *collatelist(List *list);
 
 
 /* tree.c */
@@ -280,6 +281,7 @@ extern StrList *mkstrlist(char *, StrList *);
 extern Vector *mkvector(int n);
 extern Vector *vectorize(List *list);
 extern void sortvector(Vector *v);
+extern void collatevector(Vector *v);
 
 
 /* util.c */

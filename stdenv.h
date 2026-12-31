@@ -162,6 +162,13 @@ extern void *qsort(
 #define	memzero(dest, count)	memset(dest, 0, count)
 #define	atoi(s)			strtol(s, NULL, 0)
 
+#define	ascii_isdigit(c)	('0' <= (c) && (c) <= '9')
+#define	ascii_islower(c)	('a' <= (c) && (c) <= 'z')
+#define	ascii_isupper(c)	('A' <= (c) && (c) <= 'Z')
+#define	ascii_isalpha(c)	(ascii_islower(c) || ascii_isupper(c))
+#define	ascii_isalnum(c)	(ascii_isalpha(c) || ascii_isdigit(c))
+#define	ascii_isxdigit(c)	(ascii_isdigit(c) || ('a' <= (c) && (c) <= 'f') || ('A' <= (c) && (c) <= 'F'))
+
 #define	STMT(stmt)		do { stmt; } while (0)
 #define	NOP			do {} while (0)
 

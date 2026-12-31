@@ -249,10 +249,10 @@ top:	while ((c = get(p)) == ' ' || c == '\t')
 			int n = 0;
 			for (;;) {
 				c = get(p);
-				if (!isxdigit(c))
+				if (!ascii_isxdigit(c))
 					break;
 				n = (n << 4)
-				  | (c - (isdigit(c) ? '0' : ((islower(c) ? 'a' : 'A') - 0xA)));
+				  | (c - (ascii_isdigit(c) ? '0' : ((ascii_islower(c) ? 'a' : 'A') - 0xA)));
 			}
 			if (n == 0)
 				goto badescape;
@@ -273,7 +273,7 @@ top:	while ((c = get(p)) == ' ' || c == '\t')
 			break;
 		}
 		default:
-			if (isalnum(c)) {
+			if (ascii_isalnum(c)) {
 			badescape:
 				scanerror(p, c, "bad backslash escape");
 				return ERROR;

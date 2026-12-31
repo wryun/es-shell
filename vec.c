@@ -49,12 +49,23 @@ extern Vector *vectorize(List *list) {
 }
 
 /* qstrcmp -- a strcmp wrapper for qsort */
-extern int qstrcmp(const void *s1, const void *s2) {
+static int qstrcmp(const void *s1, const void *s2) {
 	return strcmp(*(const char **)s1, *(const char **)s2);
+}
+
+/* qstrcoll -- a strcoll wrapper for qsort */
+static int qstrcoll(const void *s1, const void *s2) {
+	return strcoll(*(const char **)s1, *(const char **)s2);
 }
 
 /* sortvector */
 extern void sortvector(Vector *v) {
 	assert(v->vector[v->count] == NULL);
 	qsort(v->vector, v->count, sizeof (char *), qstrcmp);
+}
+
+/* collatevector - sort vector in a locale-aware way */
+extern void collatevector(Vector *v) {
+	assert(v->vector[v->count] == NULL);
+	qsort(v->vector, v->count, sizeof (char *), qstrcoll);
 }

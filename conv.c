@@ -428,7 +428,7 @@ static Boolean Fconv(Format *f) {
 	name = va_arg(f->args, unsigned char *);
 
 	for (s = name; (c = *s) != '\0'; s++)
-		if ((s == name ? isalpha(c) : isalnum(c))
+		if ((s == name ? ascii_isalpha(c) : ascii_isalnum(c))
 		    || (c == '_' && s[1] != '_'))
 			fmtputc(f, c);
 		else

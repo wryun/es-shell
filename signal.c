@@ -60,10 +60,19 @@ extern char *signame(int sig) {
 }
 
 extern char *sigmessage(int sig) {
+#if HAVE_STRSIGNAL
+	char *message;
+	if (sig == SIGINT || sig == SIGPIPE)
+		return "";
+	message = strsignal(sig);
+	if (message != NULL)
+		return message;
+#else
 	int i;
 	for (i = 0; i < nsignals; i++)
 		if (signals[i].sig == sig)
 			return (char *) signals[i].msg;
+#endif
 	return str("unknown signal %d", sig);
 }
 
