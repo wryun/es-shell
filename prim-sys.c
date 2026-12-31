@@ -21,6 +21,7 @@
 #endif
 
 #include <sys/stat.h>
+#include <locale.h>
 
 PRIM(newpgrp) {
 	int e;
@@ -169,6 +170,98 @@ PRIM(setsignals) {
 	return mksiglist();
 }
 
+typedef struct Locale Locale;
+static const struct Locale {
+	const char *name;
+	int   cat;
+} cats[] = {
+	{ "LC_ALL",	LC_ALL },
+	{ "LC_CTYPE",	LC_CTYPE },
+	{ "LC_COLLATE",	LC_COLLATE },
+#ifdef LC_MESSAGES
+	{ "LC_MESSAGES",LC_MESSAGES },
+#endif
+	{ NULL, 0 }
+};
+
+static void setfallbacklocale(int category) {
+	char *lang = NULL;
+	List *langv = varlookup("LANG", NULL);
+	if (langv != NULL && langv->next == NULL)
+		lang = getstr(langv->term);
+	if (lang == NULL || *lang == '\0' || setlocale(category, lang) == NULL)
+		setlocale(category, "C");
+}
+
+static void resetlocales(char *lang) {
+	const Locale *l;
+	if (lang == NULL)
+		setfallbacklocale(LC_ALL);
+	else if (*lang == '\0')
+		setlocale(LC_ALL, "C");
+	else if (setlocale(LC_ALL, lang) == NULL)
+		return;
+
+	for (l = cats; l->name != NULL; l++) {
+		List *v;
+		if (l->cat == LC_ALL)
+			continue;
+		v = varlookup(l->name, NULL);
+		if (v != NULL && v->next == NULL) {
+			char *s = getstr(v->term);
+			if (*s != '\0')
+				setlocale(l->cat, s);
+		}
+	}
+}
+
+PRIM(setlocale) {
+	const Locale *l;
+	int category = -1;
+	Boolean lang = FALSE;
+
+	Ref(List *, lp, list);
+	if (lp == NULL) {
+		fail("$&setlocale", "usage: $&setlocale category [value]");
+	} else if (streq("LANG", getstr(lp->term))) {
+		lang = TRUE;
+	} else {
+		for (l = cats; l->name != NULL; l++) {
+			if (streq(l->name, getstr(lp->term))) {
+				category = l->cat;
+				break;
+			}
+		}
+	}
+	if ((!lang && category == -1)
+			|| (lp->next != NULL && lp->next->next != NULL)) {
+		RefPop(lp);
+		return lp->next;
+	}
+
+	Ref(char *, value, lp->next == NULL ? "" : getstr(lp->next->term));
+	if (category == LC_ALL) {
+		if (*value != '\0')
+			setlocale(LC_ALL, value);
+		else
+			resetlocales(NULL);
+	} else {
+		List *lc_all = varlookup("LC_ALL", NULL);
+		if (lc_all == NULL || (lc_all->next == NULL && *getstr(lc_all->term) == '\0')) {
+			if (lang)
+				resetlocales(value);
+			else if (*value != '\0')
+				setlocale(category, value);
+			else
+				setfallbacklocale(category);
+		}
+	}
+	RefEnd(value);
+	lp = lp->next;
+	RefReturn(lp);
+}
+
+
 /*
  * limit builtin -- this is too much code for what it gives you
  */
@@ -273,7 +366,7 @@ static LIMIT_T parselimit(const Limit *limit, char *s) {
 	const Suffix *suf = limit->suffix;
 	if (streq(s, "unlimited"))
 		return RLIM_INFINITY;
-	if (!isdigit(*s))
+	if (!isdigit((unsigned char) *s))
 		fail("$&limit", "%s: bad limit value", s);
 	if (suf == timesuf && (t = strchr(s, ':')) != NULL) {
 		char *u;
@@ -535,6 +628,7 @@ extern Dict *initprims_sys(Dict *primdict) {
 	X(fork);
 	X(run);
 	X(setsignals);
+	X(setlocale);
 #if BSD_LIMITS
 	X(limit);
 #endif

@@ -120,3 +120,17 @@ extern List *sortlist(List *list) {
 	}
 	return list;
 }
+
+/* collatelist -- sort list in a locale-aware way */
+extern List *collatelist(List *list) {
+	if (length(list) > 1) {
+		Vector *v = vectorize(list);
+		collatevector(v);
+		gcdisable();
+		Ref(List *, lp, listify(v->count, v->vector));
+		gcenable();
+		list = lp;
+		RefEnd(lp);
+	}
+	return list;
+}

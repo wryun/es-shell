@@ -186,7 +186,7 @@ static List *glob0(List *list, StrList *quote) {
 			*prevp = list;
 			prevp = &list->next;
 		} else {
-			*prevp = sortlist(expand1);
+			*prevp = collatelist(expand1);
 			while (*prevp != NULL)
 				prevp = &(*prevp)->next;
 		}

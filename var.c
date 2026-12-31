@@ -82,7 +82,7 @@ static Boolean iscounting(const char *name) {
 	if (*name == '\0')
 		return FALSE;
 	for (; *name != '\0'; name++)
-		if (!isdigit(*name))
+		if (!isdigit((unsigned char)*name))
 			return FALSE;
 	return TRUE;
 }
@@ -379,7 +379,7 @@ static void listwithprefix(void *arg, char *key, void *value) {
 extern List *listvars(Boolean internal) {
 	Ref(List *, varlist, NULL);
 	dictforall(vars, internal ? listinternal : listexternal, &varlist);
-	varlist = sortlist(varlist);
+	varlist = collatelist(varlist);
 	RefReturn(varlist);
 }
 
