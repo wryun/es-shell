@@ -89,33 +89,6 @@ PRIM(flatten) {
 	RefReturn(lp);
 }
 
-PRIM(whatis) {
-	/* the logic in here is duplicated in eval() */
-	if (list == NULL || list->next != NULL)
-		fail("$&whatis", "usage: $&whatis program");
-	Ref(List *, lp, list);
-	Ref(Term *, term, lp->term);
-	if (getclosure(term) == NULL) {
-		List *fn;
-		Ref(char *, prog, getstr(term));
-		assert(prog != NULL);
-		fn = varlookup2("fn-", prog, NULL);
-		if (fn != NULL)
-			lp = fn;
-		else {
-			if (isabsolute(prog)) {
-				char *error = checkexecutable(prog);
-				if (error != NULL)
-					fail("$&whatis", "%s: %s", prog, error);
-			} else
-				lp = pathsearch(term);
-		}
-		RefEnd(prog);
-	}
-	RefEnd(term);
-	RefReturn(lp);
-}
-
 PRIM(split) {
 	char *sep;
 	if (list == NULL)
@@ -290,7 +263,6 @@ extern Dict *initprims_etc(Dict *primdict) {
 	X(exec);
 	X(dot);
 	X(flatten);
-	X(whatis);
 	X(split);
 	X(fsplit);
 	X(var);
